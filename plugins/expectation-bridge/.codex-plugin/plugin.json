@@ -1,0 +1,19 @@
+{
+  "name": "expectation-bridge",
+  "version": "0.3.0",
+  "description": "Agree on what done means: opt-in task scope, honest time estimates and visible revisions for Codex.",
+  "license": "MIT",
+  "author": {
+    "name": "Expectation Bridge contributors"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Expectation Bridge · 预期桥",
+    "shortDescription": "Agree on scope. See real milestones and revised estimates.",
+    "longDescription": "Use your agent's existing understanding and plan to make scope, depth, time estimates and changes visible. Ask one focused question when the intended deliverable is unclear. Includes an English/Chinese local dashboard and an offline demo. Recording is off until explicitly enabled; registered hooks are dispatched globally by the host.",
+    "developerName": "Expectation Bridge contributors",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": ["$expectation-bridge Enable expectation alignment for this conversation.", "$expectation-bridge Turn off expectation alignment.", "$expectation-bridge Show status."]
+  }
+}

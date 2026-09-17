@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Expectation Bridge · Task progress</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./demo.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell" id="dashboard">
+    <header class="topbar">
+      <a class="brand" href="#dashboard" aria-label="Expectation Bridge"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><span data-zh="预期桥">Expectation Bridge</span><small data-zh="EXPECTATION BRIDGE">MAKE THE WAIT MAKE SENSE</small></span></a>
+      <div class="toolbar">
+        <span class="local-label" id="mode-label" data-zh="本地 · 只读">Local · read only</span>
+        <button id="language-button" class="icon-button" type="button" aria-label="Switch to Chinese">中文</button>
+        <button id="compact-button" class="icon-button" type="button" aria-pressed="false" title="Toggle compact view" data-title-zh="切换紧凑视图">Compact</button>
+        <button id="float-button" class="icon-button" type="button" title="Open floating window" data-title-zh="打开浮窗" data-zh="↗ 浮窗">↗ Float</button>
+      </div>
+    </header>
+
+    <div class="notice" id="connection-notice" role="status" hidden></div>
+
+    <main>
+      <section id="demo-panel" class="demo-panel" hidden aria-labelledby="demo-title">
+        <div class="section-heading"><h2 id="demo-title" data-zh="浏览器体验版">Try the experience</h2><span class="subtle-tag" data-zh="示例数据">Sample data</span></div>
+        <p data-zh="选择一句需求，体验预期对齐的过程。这里不调用模型、不执行真实任务；正式使用时由 Codex 结合上下文判断。">Choose a request to explore how expectations stay aligned. This demo runs no model or real task. In actual use, Codex interprets your request in context.</p>
+        <label for="demo-scenario" data-zh="用户的需求">Your request</label>
+        <select id="demo-scenario">
+          <option value="clear" data-zh="修复登录故障，并验证登录流程。">Fix the login bug and verify the login flow.</option>
+          <option value="unclear" data-zh="帮我把这个项目弄好。">Help me get this project into good shape.</option>
+          <option value="unknown" data-zh="全面检查支付流程，先调查再给出修复方案。">Investigate the payment flow, then propose a repair plan.</option>
+          <option value="preview" data-zh="这也太慢了，我只想先看看效果。">This is taking too long. I just want to see a preview first.</option>
+        </select>
+        <p id="demo-explanation" class="demo-explanation" aria-live="polite"></p>
+        <div class="demo-actions">
+          <button id="demo-advance" type="button">Advance a stage</button>
+          <button id="demo-overrun" type="button" data-zh="模拟超时">Simulate overrun</button>
+          <button id="demo-revise" type="button" data-zh="更新估计">Revise estimate</button>
+          <button id="demo-interrupt" type="button">Interrupt task</button>
+          <button id="demo-toggle" type="button">Turn off for this chat</button>
+          <button id="demo-reset" type="button" data-zh="重置示例">Reset example</button>
+        </div>
+      </section>
+      <section class="task-heading">
+        <div class="eyebrow" data-zh="当前任务">CURRENT TASK</div>
+        <div class="title-row"><h1 id="task-title">Connecting to your task</h1><span id="status-badge" class="status-badge" data-status="loading"><span class="status-dot"></span><span id="status-text">Connecting</span></span></div>
+        <p class="lead" id="task-outcome">Reading this chat's expectations, original plan, and latest progress.</p>
+      </section>
+
+      <section id="clarification-panel" class="clarification-panel" hidden aria-labelledby="clarification-title">
+        <div class="panel-eyebrow" data-zh="先对齐预期">ALIGN EXPECTATIONS FIRST</div>
+        <h2 id="clarification-title" data-zh="有一个影响工作量的选择需要确认">One choice changes the work involved</h2>
+        <p id="clarification-question"></p>
+        <ul id="clarification-options" class="clarification-options"></ul>
+        <p class="muted small" data-zh="请在原 Codex 对话中回答，面板会同步更新。">Reply in your Codex chat. This panel will update automatically.</p>
+      </section>
+
+      <div class="content-grid">
+        <div class="primary-column">
+          <section class="panel expectations" aria-labelledby="expectations-title">
+            <div class="section-heading"><h2 id="expectations-title" data-zh="这次做到哪里">What done looks like</h2><span class="section-label" data-zh="预期范围">Agreed scope</span></div>
+            <dl class="scope-grid"><div><dt data-zh="工作范围">Scope</dt><dd id="task-scope">Waiting for a task</dd></div><div><dt data-zh="完成深度">Depth of work</dt><dd id="task-depth">Not recorded yet</dd></div></dl>
+            <details class="evidence-details" id="expectation-evidence-details"><summary><span data-zh="查看预期依据">Why these expectations?</span> <span id="evidence-count"></span></summary><ul id="expectation-evidence" class="text-list"></ul></details>
+          </section>
+
+          <section class="panel plan-panel" aria-labelledby="plan-title">
+            <div class="section-heading"><h2 id="plan-title" data-zh="沿着原计划推进">Following the original plan</h2><span class="section-label" id="plan-count">Waiting for a plan</span></div>
+            <ol id="plan-list" class="plan-list"></ol>
+            <p id="plan-empty" class="empty-copy">Stages appear when the agent records its plan.</p>
+            <p class="footnote" data-zh="阶段代表实际里程碑，数量不等于工作量比例。">Stages are real milestones. Their count is not a percentage of the work.</p>
+          </section>
+
+          <section class="panel completion-panel" id="completion-panel" hidden aria-labelledby="completion-title">
+            <div class="section-heading"><h2 id="completion-title" data-zh="完成依据">Evidence of completion</h2><span class="completion-check" aria-hidden="true">✓</span></div>
+            <ul id="completion-evidence" class="text-list"></ul>
+          </section>
+        </div>
+
+        <aside class="secondary-column" aria-labelledby="time-title">
+          <section class="panel time-panel" aria-labelledby="time-title">
+            <div class="section-heading"><h2 id="time-title" data-zh="时间预期">Time expectation</h2><span id="forecast-tag" class="subtle-tag">Rough range</span></div>
+            <div class="total-time"><div class="metric-label" data-zh="预计总时长 · 从首次登记起">Estimated total · since first record</div><div id="total-time" class="metric-large">—</div><p id="forecast-basis" class="metric-description">An estimate needs a basis.</p></div>
+            <div class="time-divider"></div>
+            <div class="time-pair"><div><div class="metric-label" data-zh="已记录时间">Elapsed</div><div class="metric-value" id="elapsed-time">—</div></div><div><div class="metric-label" data-zh="预计还需">Estimated remaining</div><div class="metric-value remaining" id="remaining-time">—</div></div></div>
+            <div id="time-note" class="time-note">Estimates change when the actual plan changes.</div>
+            <p class="timing-basis" data-zh="首次登记前的耗时未计入；计时包含等待。">Includes waiting; excludes time before the first record.</p>
+          </section>
+
+          <section class="panel revision-panel" aria-labelledby="revision-title">
+            <div class="section-heading"><h2 id="revision-title" data-zh="最近的调整">Latest adjustment</h2><span class="section-label" id="revision-number">No revisions yet</span></div>
+            <p id="revision-reason" class="revision-reason">When something changes, explain why and update expectations.</p>
+            <p id="initial-forecast" class="initial-forecast" hidden></p>
+            <details id="revision-history-details" class="evidence-details" hidden><summary data-zh="修订记录">Revision history</summary><ol id="revision-history" class="revision-history"></ol></details>
+          </section>
+
+          <div class="export-row"><button id="export-button" class="export-button" type="button" disabled><span aria-hidden="true">↓</span> <span data-zh="导出当前回执">Export task receipt</span></button><span class="export-caption" data-zh="Markdown · 保存到本机">Markdown · saved to your device</span></div>
+        </aside>
+      </div>
+
+      <footer class="footer"><span class="connection-state"><span id="connection-dot" class="dot"></span><span id="connection-text">Connecting to local records</span></span><span id="updated-text">Progress follows task records</span></footer>
+    </main>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </div>
+</body>
+</html>

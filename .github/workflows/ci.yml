@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.10', '3.14']
+    defaults:
+      run:
+        working-directory: plugins/expectation-bridge
+    env:
+      PYTHONUTF8: '1'
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Run standard-library tests
+        run: python -m unittest discover -s tests -v
+      - name: Check dashboard JavaScript
+        run: node --check web/app.js
+      - name: Check demo JavaScript
+        run: node --check web/demo.js
+      - name: Build plugin ZIP and offline demo
+        run: python tools/package.py
+      - name: Upload build artifacts
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: expectation-bridge-build
+          path: |
+            plugins/expectation-bridge/dist/expectation-bridge-*.zip
+            plugins/expectation-bridge/dist/expectation-bridge-*.zip.sha256
+            plugins/expectation-bridge/dist/expectation-bridge-demo.html
+          if-no-files-found: error
+          retention-days: 14

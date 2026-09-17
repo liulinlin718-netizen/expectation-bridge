@@ -1,0 +1,20 @@
+{
+  "name": "expectation-bridge",
+  "interface": {
+    "displayName": "Expectation Bridge"
+  },
+  "plugins": [
+    {
+      "name": "expectation-bridge",
+      "source": {
+        "source": "local",
+        "path": "./plugins/expectation-bridge"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

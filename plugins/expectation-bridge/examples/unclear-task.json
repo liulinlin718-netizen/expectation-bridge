@@ -1,0 +1,18 @@
+{
+  "task_id": "demo-improve-project",
+  "title": "演示 · 优化项目",
+  "expectation": {
+    "outcome": "改善项目体验",
+    "scope": "",
+    "depth": "",
+    "evidence": ["演示用户要求：帮我优化一下这个项目。"],
+    "unresolved": ["局部性能修复与系统性排查会导致不同的范围和工作量"]
+  },
+  "clarification": {
+    "question": "这次希望优先解决已感受到的性能问题，还是完成一次整体性能排查？",
+    "options": ["解决当前性能问题并验证", "整体排查并给出优先级建议"]
+  },
+  "plan": [],
+  "forecast": null,
+  "reason": "演示：预期范围与深度尚不明确"
+}

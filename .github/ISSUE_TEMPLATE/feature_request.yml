@@ -1,0 +1,22 @@
+name: Feature request
+description: Describe a task that Expectation Bridge could help with.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Give a concrete task and explain where the current behavior falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired result
+      description: What would a successful experience look like?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workaround or alternative (optional)
+      description: How do you handle this today?

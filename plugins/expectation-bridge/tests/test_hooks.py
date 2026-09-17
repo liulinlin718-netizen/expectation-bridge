@@ -1,0 +1,172 @@
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from bridge_core import Store
+from expectation import handle_hook
+from test_core import record_payload
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class HookTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "state"
+        self.store = Store(self.path)
+        self.env = dict(os.environ)
+        self.env.pop("CODEX_THREAD_ID", None)
+        self.env["EXPECTATION_BRIDGE_DATA"] = str(self.path)
+        self.env["PLUGIN_ROOT"] = str(ROOT)
+
+    def hook(self, payload, env=None):
+        raw = payload if isinstance(payload, str) else json.dumps(payload)
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "expectation.py"), "hook"],
+                              input=raw, capture_output=True, encoding="utf-8", env=env or self.env, timeout=10)
+
+    def test_inactive_thread_and_shared_session_do_not_write(self):
+        self.store.activate("A")
+        before = {p.name: p.read_bytes() for p in (self.path / "threads").iterdir()}
+        for event in ("UserPromptSubmit", "PostToolUse", "Stop", "Interrupt"):
+            result = self.hook({"hook_event_name": event, "thread_id": "B", "session_id": "A",
+                                "tool_name": "update_plan", "turn_id": "turn-b"})
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        after = {p.name: p.read_bytes() for p in (self.path / "threads").iterdir()}
+        self.assertEqual(before, after)
+
+    def test_missing_identity_and_invalid_json_fail_open_without_writes(self):
+        for payload in ({"hook_event_name": "UserPromptSubmit", "session_id": "root-session"},
+                        "{", "[]", "null"):
+            result = self.hook(payload)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertFalse(self.path.exists())
+
+    def test_conflicting_hook_identity_is_silent(self):
+        self.store.activate("A")
+        env = dict(self.env, CODEX_THREAD_ID="A")
+        result = self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "B"}, env)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(self.store.read("A")["events"], [])
+
+    def test_active_prompt_adds_nonblocking_context_and_dedupes(self):
+        self.store.activate("A")
+        payload = {"hook_event_name": "UserPromptSubmit", "thread_id": "A", "turn_id": "turn-1"}
+        result = self.hook(payload)
+        self.assertEqual(result.returncode, 0)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
+        self.assertNotIn("decision", output)
+        self.assertNotIn("continue", output)
+        self.assertIn("normal intent", output["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(self.hook(payload).stdout, "")
+
+    def test_tool_matcher_task_requirement_and_plan_revision_dedupe(self):
+        self.store.activate("A")
+        self.assertEqual(self.hook({"hook_event_name": "PostToolUse", "thread_id": "A", "tool_name": "update_plan"}).stdout, "")
+        self.assertEqual(self.store.read("A")["events"], [])
+        self.store.record("A", record_payload())
+        payload = {"hook_event_name": "PostToolUse", "thread_id": "A", "tool_name": "exec_command"}
+        self.assertEqual(self.hook(payload).stdout, "")
+        payload["tool_name"] = "update_plan"
+        first = self.hook(payload)
+        self.assertEqual(json.loads(first.stdout)["hookSpecificOutput"]["hookEventName"], "PostToolUse")
+        payload["tool_use_id"] = "another-call"
+        self.assertEqual(self.hook(payload).stdout, "")
+        self.assertEqual(self.store.read("A")["task"]["plan"][0]["status"], "in_progress")
+
+    def test_prompts_without_turn_id_keep_working_on_later_turns(self):
+        self.store.activate("A")
+        payload = {"hook_event_name": "UserPromptSubmit", "thread_id": "A"}
+        for prompt in ("修复登录", "验证并交付"):
+            payload["prompt"] = prompt
+            result = self.hook(payload)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
+        self.assertEqual(len(self.store.read("A")["events"]), 2)
+
+    def test_stop_and_interrupt_never_block_or_complete(self):
+        self.store.activate("A")
+        self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "A", "turn_id": "current"})
+        self.store.record("A", record_payload())
+        result = self.hook({"hook_event_name": "Stop", "thread_id": "A", "turn_id": "current", "stop_hook_active": True})
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+        self.assertEqual(self.store.read("A")["task"]["status"], "running")
+        result = self.hook({"hook_event_name": "Interrupt", "thread_id": "A", "turn_id": "current"})
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+        self.assertEqual(self.store.read("A")["task"]["status"], "interrupted")
+
+    def test_disabled_hooks_make_no_changes(self):
+        self.store.activate("A")
+        self.store.disable("A")
+        before = self.store.read("A")
+        result = self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "A"})
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+        self.assertEqual(self.store.read("A"), before)
+
+    def test_corrupt_state_is_silent_and_retained(self):
+        self.store.activate("A")
+        path = next((self.path / "threads").glob("*.json"))
+        path.write_text("broken-json", encoding="utf-8")
+        result = self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "A"})
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(path.read_text(encoding="utf-8"), "broken-json")
+
+    def test_busy_state_fails_open_without_mutation(self):
+        self.store.activate("A")
+        before = self.store.read("A")
+        with self.store._lock("A"):
+            result = self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "A", "turn_id": "busy"})
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(self.store.read("A"), before)
+
+    def test_hook_runner_command_loads_with_plugin_root(self):
+        config = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        command = config["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        self.store.activate("A")
+        env = dict(self.env, CODEX_THREAD_ID="A")
+        # Windows uses cmd here; POSIX uses /bin/sh. Host execution is a separate integration test.
+        result = subprocess.run(command, shell=True, env=env, encoding="utf-8", input=json.dumps({
+            "hook_event_name": "UserPromptSubmit", "turn_id": "command-test"}),
+            capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
+
+    def test_hook_runner_command_loads_in_powershell(self):
+        powershell = shutil.which("pwsh") or shutil.which("powershell")
+        if not powershell:
+            self.skipTest("PowerShell is not installed")
+        config = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        command = config["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        self.store.activate("A")
+        result = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", command],
+                                env=dict(self.env, CODEX_THREAD_ID="A"), encoding="utf-8",
+                                input=json.dumps({"hook_event_name": "UserPromptSubmit", "turn_id": "ps-test"}),
+                                capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit")
+
+    def test_cli_round_trip_and_missing_identity(self):
+        base = [sys.executable, str(ROOT / "scripts" / "expectation.py"), "--data-dir", str(self.path)]
+        missing = subprocess.run(base + ["activate"], env=self.env, encoding="utf-8", capture_output=True)
+        self.assertEqual(missing.returncode, 2)
+        self.assertFalse(self.path.exists())
+        base += ["--thread", "test-cli"]
+        activated = subprocess.run(base + ["activate"], env=self.env, encoding="utf-8", capture_output=True)
+        self.assertTrue(json.loads(activated.stdout)["enabled"])
+        recorded = subprocess.run(base + ["record", "--input", "-"], input=json.dumps(record_payload()),
+                                  env=self.env, encoding="utf-8", capture_output=True)
+        self.assertEqual(json.loads(recorded.stdout)["task"]["status"], "running")
+        off = subprocess.run(base + ["off"], env=self.env, encoding="utf-8", capture_output=True)
+        self.assertFalse(json.loads(off.stdout)["enabled"])
+
+
+if __name__ == "__main__":
+    unittest.main()

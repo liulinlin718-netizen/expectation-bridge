@@ -1,0 +1,19 @@
+{
+  "task_id": "demo-login-fix",
+  "title": "演示 · 修复登录故障",
+  "expectation": {
+    "outcome": "恢复登录流程",
+    "scope": "仅处理当前登录故障",
+    "depth": "完成修复并验证相关流程",
+    "evidence": ["演示用户要求：修复当前登录故障，验证相关流程即可。"],
+    "unresolved": []
+  },
+  "clarification": null,
+  "plan": [
+    {"id": "locate", "label": "定位问题", "status": "completed"},
+    {"id": "fix", "label": "完成修复", "status": "in_progress"},
+    {"id": "verify", "label": "验证结果", "status": "pending"}
+  ],
+  "forecast": {"min_seconds": 480, "max_seconds": 900, "basis": "演示数据：局部修复与相关验证；不代表当前任务的实际预测。"},
+  "reason": "演示：首次粗估"
+}
