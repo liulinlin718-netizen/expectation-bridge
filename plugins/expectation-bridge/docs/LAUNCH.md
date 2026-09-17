@@ -28,7 +28,9 @@ Label scripted demo footage. If showing a real task, use a task you own and remo
 
 > I built Expectation Bridge after repeatedly disagreeing with my coding agent about what “done” meant. It is a small opt-in Codex plugin that makes scope, milestones and changing time estimates visible, using the agent's existing plan. There is an offline demo, English/Chinese UI, and no extra model service. It is early: I'd especially like examples where a clarification helped—or just got in your way.
 
-Add the real repository and demo links after publication. Share in a small number of relevant communities whose rules permit project introductions. Respond to usage reports; avoid unsolicited messages, repetitive posts or star-exchange schemes.
+Public links: [repository](https://github.com/liulinlin718-netizen/expectation-bridge), [live demo](https://liulinlin718-netizen.github.io/expectation-bridge/) and [v0.3.0 release](https://github.com/liulinlin718-netizen/expectation-bridge/releases/tag/v0.3.0). These links were recorded after publication; this documentation update does not replace the initial release assets.
+
+Share in a small number of relevant communities whose rules permit project introductions. Respond to usage reports; avoid unsolicited messages, repetitive posts or star-exchange schemes.
 
 ## First-user experiment
 
@@ -48,4 +50,4 @@ Record unsuccessful installs and disabled-plugin experiences too. Useful initial
 - Verify native marketplace installation in a separate test configuration.
 - Confirm the repository owner and account access before publishing.
 - On GitHub, enable private vulnerability reporting if available and attach plugin ZIP, source ZIP, checksums and standalone demo to the release.
-- Replace this draft's missing public links only after the URLs actually exist.
+- Verify the public repository, demo and release links; record publication evidence in [release checks](RELEASE_CHECKS.md).
