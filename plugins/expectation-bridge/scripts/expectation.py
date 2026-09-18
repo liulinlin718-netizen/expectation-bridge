@@ -11,6 +11,7 @@ import sys
 # runpy (used by cross-shell plugin hooks) does not add this file's directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bridge_core import BridgeError, ConflictError, MAX_BYTES, Store, build_view, default_data_dir, validate_thread
+from record_storage import migrate_records, storage_info
 
 
 def read_input(path):
@@ -60,6 +61,8 @@ def handle_hook(store, payload):
                                   or not task or task["status"] == "completed"):
         return None
     event = {"name": name}
+    if name == "PostToolUse" and payload.get("tool_use_id") is not None:
+        event["tool_use_id"] = payload["tool_use_id"]
     if task:
         event.update(task_id=task["task_id"], expected_revision=task["revision"])
     changed = store.note_event(thread_id, event, payload.get("turn_id"))
@@ -84,6 +87,11 @@ def make_parser():
     for command in ("record", "finish"):
         child = subparsers.add_parser(command)
         child.add_argument("--input", required=True, help="UTF-8 JSON file, or - for stdin")
+    panel = subparsers.add_parser("panel", help="Serve this conversation's read-only panel using the same identity and data directory")
+    panel.add_argument("--port", type=int, default=0)
+    migrate = subparsers.add_parser("migrate", help="Preview or copy old records without deleting sources or overwriting existing records")
+    migrate.add_argument("--from", dest="source", type=Path, help="Previous data directory; defaults to the previous temporary location")
+    migrate.add_argument("--apply", action="store_true", help="Copy validated records; otherwise only preview")
     return parser
 
 
@@ -101,6 +109,11 @@ def main(argv=None):
         return 0
     try:
         store = Store(args.data_dir or default_data_dir())
+        if args.command == "migrate":
+            from bridge_core import legacy_data_dir
+            result = migrate_records(args.source or legacy_data_dir(), store.data_dir, apply=args.apply)
+            emit(result)
+            return 2 if result["blocked"] else 0
         if args.command == "doctor":
             identity = args.thread or os.environ.get("CODEX_THREAD_ID")
             valid = True
@@ -112,12 +125,20 @@ def main(argv=None):
                   "thread_identity_available": valid,
                   "identity_source": "--thread" if args.thread else "CODEX_THREAD_ID" if identity else None,
                   "data_dir": str(store.data_dir), "native_host_tested": False,
+                  "automatic_hooks": {
+                      "status": "not_checked",
+                      "next_step": "In the same Codex CLI profile, open /hooks and review/trust the four Expectation Bridge hooks. Re-review changed definitions.",
+                      "identity": "This command's identity is not proof of hook-process identity; session_id is never a substitute."},
+                  "storage": storage_info(store.data_dir),
                   "limitations": ["Hook thread identity passthrough and trust must be tested in the target Codex client.",
                                   "session_id is never a fallback; missing hook identity silently disables injection.",
-                                  "The default user-scoped temporary data directory may be cleaned by the operating system; use EXPECTATION_BRIDGE_DATA for durable history.",
+                                  "Back up the data directory separately; use migrate to copy previous temporary records before cleanup.",
                                   "Forecasts are advisory; no control of host execution or native floating UI."]})
             return 0
         thread_id = resolve_thread(args.thread)
+        if args.command == "panel":
+            from dashboard import main as dashboard_main
+            return dashboard_main(["--data-dir", str(store.data_dir), "--thread", thread_id, "--port", str(args.port)])
         if args.command == "activate":
             state = store.activate(thread_id)
         elif args.command == "off":
@@ -128,7 +149,7 @@ def main(argv=None):
             state = store.record(thread_id, read_input(args.input))
         else:
             state = store.finish(thread_id, read_input(args.input))
-        emit(build_view(state))
+        emit({**build_view(state), "data_dir": str(store.data_dir), "storage": storage_info(store.data_dir, thread_id)})
         return 0
     except (BridgeError, ValueError, OSError, UnicodeError, RuntimeError) as exc:
         emit({"error": "conflict" if isinstance(exc, ConflictError) else "invalid_input", "message": str(exc)})

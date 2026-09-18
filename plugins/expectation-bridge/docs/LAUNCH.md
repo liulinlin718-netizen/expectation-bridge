@@ -28,7 +28,7 @@ Label scripted demo footage. If showing a real task, use a task you own and remo
 
 > I built Expectation Bridge after repeatedly disagreeing with my coding agent about what “done” meant. It is a small opt-in Codex plugin that makes scope, milestones and changing time estimates visible, using the agent's existing plan. There is an offline demo, English/Chinese UI, and no extra model service. It is early: I'd especially like examples where a clarification helped—or just got in your way.
 
-Public links: [repository](https://github.com/liulinlin718-netizen/expectation-bridge), [live demo](https://liulinlin718-netizen.github.io/expectation-bridge/) and [v0.3.0 release](https://github.com/liulinlin718-netizen/expectation-bridge/releases/tag/v0.3.0). These links were recorded after publication; this documentation update does not replace the initial release assets.
+Public links: [repository](https://github.com/liulinlin718-netizen/expectation-bridge), [live demo](https://liulinlin718-netizen.github.io/expectation-bridge/) and [v0.3.1 release](https://github.com/liulinlin718-netizen/expectation-bridge/releases/tag/v0.3.1). Release assets are versioned; earlier downloads remain available from their original releases.
 
 Share in a small number of relevant communities whose rules permit project introductions. Respond to usage reports; avoid unsolicited messages, repetitive posts or star-exchange schemes.
 

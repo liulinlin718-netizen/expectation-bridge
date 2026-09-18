@@ -46,7 +46,7 @@ Use `--prepare-only` if you want to complete installation in the Codex UI. JSON 
 | 1 | Validation, preparation, or native installation failed |
 | 2 | Files/marketplace prepared; UI/native installation remains outstanding |
 
-Native installer success does not prove hook trust or host behavior. Open a new Codex task after installing/updating, complete any host trust prompt, then explicitly invoke `$expectation-bridge 开启预期桥。`. Use `$expectation-bridge 关闭预期桥。` to stop recording and feedback, or `$expectation-bridge 查看状态。` for a read-only check. The plugin is available globally; installation does not activate every task. Registered hooks are still dispatched by the host for inactive tasks.
+Native installer success does not prove hook trust or host behavior. In the same CLI profile, open `/hooks`, review the four plugin command hooks, and trust the definitions you accept; changed definitions need review again. `enabled: true` with `trustStatus: untrusted` is discovery, not automatic execution. Open a new Codex task after installing/updating, then explicitly invoke `$expectation-bridge 开启预期桥。`. Use `$expectation-bridge 关闭预期桥。` to stop recording and feedback, or `$expectation-bridge 查看状态。` for a read-only check. The plugin is available globally; installation does not activate every task. Trusted hooks are still dispatched by the host for inactive tasks.
 
 ## Safe sandbox verification
 

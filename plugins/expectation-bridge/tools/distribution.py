@@ -23,6 +23,7 @@ REQUIRED_FILES = (
     "hooks/hooks.json",
     "scripts/expectation.py",
     "scripts/bridge_core.py",
+    "scripts/record_storage.py",
     "scripts/dashboard.py",
     "web/index.html",
     "web/app.js",

@@ -11,7 +11,7 @@ Make execution match the user's expected deliverable and depth. Reuse the host a
 
 The plugin is available globally after installation; recording starts off. Read [commands.md](references/commands.md) and route the current request first:
 
-- **Enable:** run `doctor`, then `activate`. Confirm activation only after success; explain that the current conversation will show scope, milestones and justified estimates.
+- **Enable:** run `activate`. It validates identity and returns the actual data directory and existing record. Use `doctor` only when troubleshooting. Confirm activation only after success; explain that the current conversation will show scope, milestones and justified estimates.
 - **Off:** run `off` directly, confirm success, and stop expectation records and guidance. Do not activate, create a task or ask a scope question first.
 - **Status:** run only `status` and report it. Do not change the switch. An unspecified request does not authorize activation.
 
@@ -29,3 +29,5 @@ Fold feedback into the normal progress message: deliverable, stage, rough time w
 ## Close with evidence
 
 Use `finish` only with actual acceptance evidence. A preview does not finish the agreed task; remove planned deliverables only when the user narrows final scope. Stop is a turn boundary. Waiting, interruption and an exhausted estimate are not completion. Do not add work to fill a short runtime or lower the completion standard after an overrun.
+
+For every update or completion of an existing task, include the latest `expected_revision` from status or the preceding result. On conflict, read back and reconcile the user's current request before retrying; do not blindly resubmit an older plan. Re-enabling recording preserves records but does not assert that an old turn resumed.

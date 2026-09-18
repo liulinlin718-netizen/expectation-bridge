@@ -159,8 +159,9 @@ class CoreDashboardIntegrationTests(unittest.TestCase):
                 self.assertEqual(first["total_steps"], 1)
                 payload["plan"][0]["status"] = "completed"
                 payload["reason"] = "验证已经通过"
+                payload["expected_revision"] = 1
                 store.record("http-thread", payload)
-                store.finish("http-thread", {"task_id": "http-task", "evidence": ["HTTP 读取到当前任务"]})
+                store.finish("http-thread", {"task_id": "http-task", "expected_revision": 2, "evidence": ["HTTP 读取到当前任务"]})
                 finished = get_state()
                 self.assertEqual(finished["task"]["status"], "completed")
                 self.assertEqual(finished["completed_steps"], 1)

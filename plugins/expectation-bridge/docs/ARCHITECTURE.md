@@ -44,7 +44,7 @@ State filenames hash the conversation ID. Existing reads and writes share a boun
 
 ## Data and demo
 
-Data lives in `--data-dir`, `EXPECTATION_BRIDGE_DATA`, or the user's temporary directory by default. Temporary cleanup can remove activation and history. Hook and CLI configuration must use the same data location.
+Data lives in `--data-dir`, an absolute `EXPECTATION_BRIDGE_DATA`, or `~/.expectation-bridge` by default (since 0.3.1). The default is independent of temporary storage, plugin versions and Codex profiles. Hook and CLI configuration must use the same data location. Explicit migration copies validated records from the previous temporary location or a backup, preserves source files, and never overwrites a different destination record. Preview does not change records; partial copies can be retried. Turn bindings are cleared so restored records are not evidence of a live turn.
 
 The live panel exposes reads only. It uses bearer-token authentication, fixed-conversation routing and local Host/Origin checks. The demo uses a browser-local scripted provider; it is not evidence of semantic accuracy or real host event delivery.
 

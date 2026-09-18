@@ -136,12 +136,56 @@ def validate_record(payload):
             "forecast": forecast, "reason": _text(payload.get("reason"), "reason")}
 
 
+def validate_state(state, thread_id=None):
+    """Check persisted structures consumed by writers and the read-only view."""
+    if (not isinstance(state, dict) or state.get("schema_version") != SCHEMA_VERSION
+            or not isinstance(state.get("enabled"), bool)):
+        raise BridgeError("Unsupported record schema.")
+    identity = validate_thread(state.get("thread_id"))
+    if thread_id is not None and identity != thread_id:
+        raise BridgeError("State identity does not match this thread.")
+    counter = state.get("revision_counter", 0)
+    if type(counter) is not int or counter < 0:
+        raise BridgeError("Invalid stored revision counter.")
+    for key in ("history", "events"):
+        items = state.get(key, [])
+        if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+            raise BridgeError(f"Stored {key} must be an array of objects.")
+    for task in [state.get("task"), *state.get("history", [])]:
+        if task is None:
+            continue
+        if (not isinstance(task, dict) or type(task.get("revision")) is not int
+                or task["revision"] < 1 or "initial_forecast" not in task):
+            raise BridgeError("Invalid stored task revision or forecast history.")
+        revisions = task.get("revisions")
+        if not isinstance(revisions, list) or any(not isinstance(item, dict) for item in revisions):
+            raise BridgeError("Stored task revisions must be an array of objects.")
+        if task.get("status") not in ("needs_clarification", "estimating", "running", "interrupted", "completed"):
+            raise BridgeError("Invalid stored task status.")
+        try:
+            validate_record({**task, "reason": "Validate stored record"})
+            build_view({**state, "task": task})
+        except BridgeError:
+            raise
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise BridgeError("Stored task fields or timing are invalid.") from exc
+    return state
+
+
 def default_data_dir():
     explicit = os.environ.get("EXPECTATION_BRIDGE_DATA")
     if explicit:
-        return Path(explicit).expanduser()
+        selected = Path(explicit).expanduser()
+        if not selected.is_absolute():
+            raise BridgeError("EXPECTATION_BRIDGE_DATA must be an absolute path shared by CLI and hooks.")
+        return selected
     # Normal agent commands may not inherit PLUGIN_DATA even when hooks do.
-    # Both paths must derive the same default or activation silently splits.
+    # User data must survive temporary cleanup, cache replacement and CODEX_HOME changes.
+    return Path.home() / ".expectation-bridge"
+
+
+def legacy_data_dir():
+    """Previous temporary default, for explicit migration only. Never auto-mutate it."""
     user_key = hashlib.sha256(str(Path.home().resolve()).encode("utf-8")).hexdigest()[:24]
     return Path(tempfile.gettempdir()) / "expectation-bridge" / user_key
 
@@ -181,10 +225,7 @@ class Store:
             state = json.loads(raw)
         except (ValueError, UnicodeError) as exc:
             raise BridgeError("State is unreadable; it was not replaced.") from exc
-        if (not isinstance(state, dict) or state.get("schema_version") != SCHEMA_VERSION
-                or state.get("thread_id") != thread_id or not isinstance(state.get("enabled"), bool)):
-            raise BridgeError("State identity or schema does not match this thread.")
-        return state
+        return validate_state(state, thread_id)
 
     @contextmanager
     def _lock(self, thread_id):
@@ -241,7 +282,8 @@ class Store:
             state = self._read(thread_id)
             if not state["enabled"]:
                 now = utc_now()
-                state.update(enabled=True, updated_at=now)
+                # Re-enabling recording is not evidence that an old turn resumed.
+                state.update(enabled=True, updated_at=now, active_turn_id=None, activity_state="unknown")
                 state.setdefault("created_at", now)
                 self._write(state)
             return state
@@ -258,6 +300,8 @@ class Store:
 
     @staticmethod
     def _check_revision(payload, task):
+        if task is not None and "expected_revision" not in payload:
+            raise ConflictError(f"An existing task requires expected_revision; read status and use revision {task['revision']}.")
         if "expected_revision" in payload:
             revision = payload["expected_revision"]
             if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
@@ -355,6 +399,9 @@ class Store:
             raise BridgeError("Unsupported hook event.")
         if turn_id is not None:
             turn_id = _text(turn_id, "turn_id")
+        tool_use_id = info.get("tool_use_id")
+        if tool_use_id is not None:
+            tool_use_id = _text(tool_use_id, "tool_use_id")
         state = self.read(thread_id)
         if not state["enabled"]:
             return state
@@ -373,9 +420,14 @@ class Store:
             dedupe = [name, turn_id,
                       task.get("task_id") if task else None,
                       task.get("revision") if task and name == "PostToolUse" else None]
+            if name == "PostToolUse" and tool_use_id is not None:
+                dedupe = [name, turn_id, "tool_use_id", tool_use_id]
             # Without a turn id, separate prompts cannot be distinguished.
             can_dedupe = turn_id is not None or name == "PostToolUse"
-            if can_dedupe and any(item.get("dedupe") == dedupe for item in state.get("events", [])):
+            if can_dedupe and any(
+                    (item.get("name") == name and item.get("turn_id") == turn_id)
+                    if name == "UserPromptSubmit" else item.get("dedupe") == dedupe
+                    for item in state.get("events", [])):
                 return state
             now = utc_now()
             if name == "UserPromptSubmit":
@@ -394,6 +446,9 @@ class Store:
                 state["activity_state"] = "interrupted"
             elif name == "Stop" and bound_task:
                 state["activity_state"] = "turn_stopped"
+            if name in {"Stop", "Interrupt"} and turn_id is not None and bound_turn == turn_id:
+                # Later explicit edits cannot revive a turn whose terminal event arrived.
+                state["active_turn_id"] = None
             state["events"] = (state.get("events", []) + [{"name": name, "turn_id": turn_id,
                                 "at": now, "dedupe": dedupe}])[-MAX_EVENTS:]
             state["updated_at"] = now

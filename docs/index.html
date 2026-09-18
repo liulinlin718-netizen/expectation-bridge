@@ -331,7 +331,7 @@ window.ExpectationDemo = {
   const statusNames = () => ({
     disabled: t("Turned off", "已停用"), empty: t("Waiting for a task", "等待任务"), needs_clarification: t("Needs clarification", "待澄清"),
     estimating: t("Estimating", "估算中"), running: t("In progress", "进行中"), stale: t("Estimate needs updating", "预测待更新"),
-    interrupted: t("Interrupted", "已中断"), completed: t("Completed", "已完成"), loading: t("Connecting", "连接中"), turn_stopped: t("Turn ended", "本轮已结束")
+    interrupted: t("Interrupted", "已中断"), completed: t("Completed", "已完成"), loading: t("Connecting", "连接中"), turn_stopped: t("Turn ended", "本轮已结束"), recorded: t("Plan recorded", "计划已登记")
   });
   const stepNames = () => ({ completed: t("Completed", "已完成"), in_progress: t("In progress", "进行中"), pending: t("Pending", "待开始") });
   const text = (id, value) => { el(id).textContent = value == null ? "" : String(value); };
@@ -389,6 +389,7 @@ window.ExpectationDemo = {
     if (view.activity_state === "turn_stopped") return "turn_stopped";
     if (view.forecast_stale || (task.forecast && numeric(elapsed) && elapsed > task.forecast.max_seconds)) return "stale";
     if (!task.forecast) return "estimating";
+    if (!isDemo && view.activity_state === "unknown") return "recorded";
     return "running";
   }
 
@@ -424,6 +425,9 @@ window.ExpectationDemo = {
     } else if (status === "stale") {
       remaining = t("Awaiting revision", "等待重估");
       note = t("The estimate needs revising. Passing it does not mean the task is complete.", "当前预测需要更新，时间超出不代表任务完成。");
+    } else if (status === "recorded") {
+      remaining = t("Execution unconfirmed", "执行状态未确认");
+      note = t("The plan is saved. No matching live turn signal is available; elapsed time is not proof of execution.", "计划已保存，尚无匹配的实时回合信号；经过时间不代表正在执行。");
     } else if (task.forecast && numeric(elapsed)) {
       remaining = rangeText({ min_seconds: Math.max(0, task.forecast.min_seconds - elapsed), max_seconds: Math.max(0, task.forecast.max_seconds - elapsed) });
     }

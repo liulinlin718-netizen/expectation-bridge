@@ -26,8 +26,9 @@ def retry_busy(operation):
             time.sleep(0.01)
 
 
-def record_payload(task_id="login-fix", completed=False):
+def record_payload(task_id="login-fix", completed=False, revision=None):
     return {
+        **({"expected_revision": revision} if revision is not None else {}),
         "task_id": task_id, "title": "修复登录问题",
         "expectation": {"outcome": "正常登录", "scope": "局部修复", "depth": "修复并验证",
                         "evidence": ["用户要求修复并验证登录"], "unresolved": []},
@@ -148,7 +149,7 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(ConflictError):
             self.store.record("A", payload)
         self.assertEqual(self.store.read("A")["task"]["revision"], 1)
-        self.store.record("A", record_payload("next"))
+        self.store.record("A", record_payload("next", revision=1))
         with self.assertRaises(ConflictError):
             self.store.finish("A", {"task_id": "login-fix", "evidence": ["done"]})
         self.store.note_event("A", {"name": "Interrupt", "task_id": "login-fix", "expected_revision": 1}, "old")
@@ -166,19 +167,76 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(state["task"]["status"], "running")
         self.assertIsNone(state["task"]["finished_at"])
         self.assertEqual(build_view(state)["activity_state"], "turn_stopped")
+        self.assertIsNone(state["active_turn_id"])
         self.store.note_event("A", "Interrupt", "old-turn")
         self.assertEqual(self.store.read("A")["task"]["status"], "running")
         self.store.note_event("A", "Interrupt", "turn-1")
+        self.assertEqual(self.store.read("A")["task"]["status"], "running")
+        self.store.note_event("A", "UserPromptSubmit", "turn-2")
+        self.store.record("A", record_payload(revision=1))
+        self.store.note_event("A", "Interrupt", "turn-2")
         self.assertEqual(self.store.read("A")["task"]["status"], "interrupted")
         self.assertEqual(build_view(self.store.read("A"))["activity_state"], "interrupted")
-        self.store.record("A", record_payload())
+        self.store.record("A", record_payload(revision=3))
         self.assertEqual(self.store.read("A")["task"]["status"], "running")
+
+    def test_terminal_event_cannot_be_revived_by_later_explicit_record(self):
+        for event in ("Stop", "Interrupt"):
+            for existing_task in (False, True):
+                thread = f"{event}-{existing_task}"
+                with self.subTest(event=event, existing_task=existing_task):
+                    self.store.activate(thread)
+                    self.store.note_event(thread, "UserPromptSubmit", "ended-turn")
+                    if existing_task:
+                        self.store.record(thread, record_payload())
+                    ended = self.store.note_event(thread, event, "ended-turn")
+                    self.assertIsNone(ended["active_turn_id"])
+                    revision = ended["task"]["revision"] if existing_task else None
+                    edited = self.store.record(thread, record_payload(revision=revision))
+                    self.assertEqual(edited["activity_state"], "unknown")
+                    self.assertIsNone(edited["task"]["turn_id"])
+                    self.store.note_event(thread, "UserPromptSubmit", "new-turn")
+                    rebound = self.store.record(thread, record_payload(revision=edited["task"]["revision"]))
+                    self.assertEqual(rebound["activity_state"], "active")
+                    self.assertEqual(rebound["task"]["turn_id"], "new-turn")
+                    for late_event in ("Stop", "Interrupt"):
+                        self.store.note_event(thread, late_event, "ended-turn")
+                        self.assertEqual(self.store.read(thread), rebound)
+
+    def test_prompt_retry_does_not_rebind_after_task_creation_or_replacement(self):
+        self.store.activate("A")
+        self.store.note_event("A", "UserPromptSubmit", "old-turn")
+        recorded = self.store.record("A", record_payload())
+        self.store.note_event("A", "UserPromptSubmit", "old-turn")
+        self.assertEqual(self.store.read("A"), recorded)
+        self.store.note_event("A", "UserPromptSubmit", "new-turn")
+        replacement = self.store.record("A", record_payload("follow-up", revision=1))
+        self.store.note_event("A", "UserPromptSubmit", "old-turn")
+        self.assertEqual(self.store.read("A"), replacement)
+
+    def test_invalid_persisted_structures_are_rejected_without_writes(self):
+        self.store.activate("A")
+        saved = self.store.record("A", record_payload())
+        for key, value in (("events", [None]), ("history", [None]),
+                           ("revision_counter", "1"), ("revisions", "invalid-list")):
+            with self.subTest(key=key):
+                damaged = copy.deepcopy(saved)
+                (damaged["task"] if key == "revisions" else damaged)[key] = value
+                path = self.store._path("A")
+                path.write_text(json.dumps(damaged), encoding="utf-8")
+                before = path.read_bytes()
+                for operation in (lambda: self.store.read("A"),
+                                  lambda: self.store.record("A", record_payload(revision=1)),
+                                  lambda: self.store.note_event("A", "UserPromptSubmit", "next-turn")):
+                    with self.assertRaises(BridgeError):
+                        operation()
+                    self.assertEqual(path.read_bytes(), before)
 
     def test_task_revisions_never_reuse_numbers_or_recent_archived_ids(self):
         self.store.activate("A")
         old = self.store.record("A", record_payload())
         revision = old["task"]["revision"]
-        new = self.store.record("A", record_payload("new-task"))
+        new = self.store.record("A", record_payload("new-task", revision=1))
         self.assertGreater(new["task"]["revision"], revision)
         stale = record_payload()
         stale["expected_revision"] = revision
@@ -200,7 +258,7 @@ class StoreTests(unittest.TestCase):
         self.store.note_event("A", "UserPromptSubmit", "old-turn")
         self.store.record("A", record_payload())
         self.store.note_event("A", "UserPromptSubmit")
-        self.store.record("A", record_payload())
+        self.store.record("A", record_payload(revision=1))
         self.store.note_event("A", "Interrupt", "old-turn")
         self.store.note_event("A", "Stop")
         state = self.store.read("A")
@@ -215,7 +273,7 @@ class StoreTests(unittest.TestCase):
         self.store.record("A", record_payload())
         with self.assertRaises(BridgeError):
             self.store.finish("A", {"task_id": "login-fix", "evidence": ["tests passed"]})
-        self.store.record("A", record_payload(completed=True))
+        self.store.record("A", record_payload(completed=True, revision=1))
         with self.assertRaises(BridgeError):
             self.store.finish("A", {"task_id": "login-fix", "evidence": []})
         state = self.store.finish("A", {"task_id": "login-fix", "expected_revision": 2, "evidence": ["tests passed"]})
@@ -245,13 +303,20 @@ class StoreTests(unittest.TestCase):
         self.assertFalse(completed["forecast_stale"])
         self.assertNotIn("percent", completed)
 
-    def test_concurrent_updates_keep_all_revisions(self):
+    def test_concurrent_updates_with_revision_retry_keep_history(self):
         self.store.activate("A")
         self.store.record("A", record_payload())
         def update(index):
             payload = record_payload()
             payload["reason"] = f"Concurrent update {index}"
-            return retry_busy(lambda: Store(self.path).record("A", payload))
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                payload["expected_revision"] = retry_busy(lambda: self.store.read("A"))["task"]["revision"]
+                try:
+                    return retry_busy(lambda: Store(self.path).record("A", payload))
+                except ConflictError:
+                    continue
+            self.fail("Concurrent writer did not finish within retry deadline")
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(update, range(12)))
         state = self.store.read("A")
@@ -285,7 +350,7 @@ class StoreTests(unittest.TestCase):
             with self.assertRaises(BusyError):
                 other.record("A", record_payload())
         self.assertEqual(other.read("A"), expected)
-        self.assertEqual(other.record("A", record_payload())["task"]["revision"], 2)
+        self.assertEqual(other.record("A", record_payload(revision=1))["task"]["revision"], 2)
 
     def test_state_thread_identity_corruption_is_not_overwritten(self):
         self.store.activate("A")
@@ -295,6 +360,29 @@ class StoreTests(unittest.TestCase):
         path.write_text(json.dumps(state), encoding="utf-8")
         with self.assertRaises(BridgeError):
             self.store.read("A")
+
+    def test_existing_task_cannot_be_blindly_overwritten_or_finished(self):
+        self.store.activate("A")
+        first = self.store.record("A", record_payload(completed=True))
+        for operation in (lambda: self.store.record("A", record_payload()),
+                          lambda: self.store.record("A", record_payload("replacement")),
+                          lambda: self.store.finish("A", {"task_id": "login-fix", "evidence": ["actual tests passed"]})):
+            with self.assertRaisesRegex(ConflictError, "expected_revision"):
+                operation()
+            self.assertEqual(self.store.read("A"), first)
+
+    def test_reactivation_preserves_work_without_claiming_old_turn_is_live(self):
+        self.store.activate("A")
+        self.store.note_event("A", "UserPromptSubmit", "old-turn")
+        first = self.store.record("A", record_payload())
+        self.assertEqual(first["activity_state"], "active")
+        self.store.disable("A")
+        restored = self.store.activate("A")
+        self.assertEqual(restored["task"], first["task"])
+        self.assertIsNone(restored["active_turn_id"])
+        self.assertEqual(restored["activity_state"], "unknown")
+        self.store.note_event("A", "Interrupt", "old-turn")
+        self.assertEqual(self.store.read("A")["task"], first["task"])
 
 
 if __name__ == "__main__":

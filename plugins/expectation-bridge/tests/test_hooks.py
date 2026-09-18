@@ -78,9 +78,20 @@ class HookTests(unittest.TestCase):
         payload["tool_name"] = "update_plan"
         first = self.hook(payload)
         self.assertEqual(json.loads(first.stdout)["hookSpecificOutput"]["hookEventName"], "PostToolUse")
-        payload["tool_use_id"] = "another-call"
         self.assertEqual(self.hook(payload).stdout, "")
         self.assertEqual(self.store.read("A")["task"]["plan"][0]["status"], "in_progress")
+
+    def test_distinct_plan_calls_are_delivered_and_same_call_retries_are_silent(self):
+        self.store.activate("A")
+        self.store.record("A", record_payload())
+        payload = {"hook_event_name": "PostToolUse", "thread_id": "A", "turn_id": "current",
+                   "tool_name": "update_plan", "tool_use_id": "call-1"}
+        self.assertTrue(self.hook(payload).stdout)
+        self.assertEqual(self.hook(payload).stdout, "")
+        payload["tool_use_id"] = "call-2"
+        self.assertTrue(self.hook(payload).stdout)
+        self.store.record("A", record_payload(revision=1))
+        self.assertEqual(self.hook(payload).stdout, "", "retry stays deduped after the expectation record changes")
 
     def test_prompts_without_turn_id_keep_working_on_later_turns(self):
         self.store.activate("A")
@@ -101,6 +112,10 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.store.read("A")["task"]["status"], "running")
         result = self.hook({"hook_event_name": "Interrupt", "thread_id": "A", "turn_id": "current"})
         self.assertEqual((result.returncode, result.stdout), (0, ""))
+        self.assertEqual(self.store.read("A")["task"]["status"], "running")
+        self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "A", "turn_id": "next"})
+        self.store.record("A", record_payload(revision=1))
+        self.hook({"hook_event_name": "Interrupt", "thread_id": "A", "turn_id": "next"})
         self.assertEqual(self.store.read("A")["task"]["status"], "interrupted")
 
     def test_disabled_hooks_make_no_changes(self):
@@ -166,6 +181,13 @@ class HookTests(unittest.TestCase):
         self.assertEqual(json.loads(recorded.stdout)["task"]["status"], "running")
         off = subprocess.run(base + ["off"], env=self.env, encoding="utf-8", capture_output=True)
         self.assertFalse(json.loads(off.stdout)["enabled"])
+
+    def test_panel_reuses_controller_identity_and_storage_without_activation(self):
+        from expectation import main
+        with patch.dict(os.environ, self.env | {"CODEX_THREAD_ID": "panel-thread"}, clear=True), patch("dashboard.main", return_value=0) as serve:
+            self.assertEqual(main(["panel"]), 0)
+        serve.assert_called_once_with(["--data-dir", str(self.path.resolve()), "--thread", "panel-thread", "--port", "0"])
+        self.assertFalse(self.path.exists())
 
 
 if __name__ == "__main__":

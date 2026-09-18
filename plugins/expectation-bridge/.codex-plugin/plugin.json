@@ -1,6 +1,6 @@
 {
   "name": "expectation-bridge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Agree on what done means: opt-in task scope, honest time estimates and visible revisions for Codex.",
   "license": "MIT",
   "author": {
