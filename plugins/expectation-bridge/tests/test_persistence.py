@@ -40,7 +40,7 @@ class PersistenceTests(unittest.TestCase):
             return json.loads(result.stdout)
         call("activate")
         recorded = call("record", record_payload())
-        self.assertEqual(Path(recorded["data_dir"]), user / ".expectation-bridge")
+        self.assertEqual(Path(recorded["data_dir"]).resolve(), (user / ".expectation-bridge").resolve())
         # Only remove the disposable directory made by this test, never a system temp root.
         shutil.rmtree(disposable)
         disposable.mkdir()  # Keep every subsequent tempfile probe inside the fixture, never an OS fallback.
@@ -51,7 +51,7 @@ class PersistenceTests(unittest.TestCase):
 
     def test_absolute_override_is_stable_and_relative_override_is_rejected(self):
         with patch.dict(os.environ, {"EXPECTATION_BRIDGE_DATA": str(self.root / "chosen")}, clear=True):
-            self.assertEqual(default_data_dir(), self.root / "chosen")
+            self.assertEqual(default_data_dir().resolve(), (self.root / "chosen").resolve())
         with patch.dict(os.environ, {"EXPECTATION_BRIDGE_DATA": "relative-records"}, clear=True):
             with self.assertRaisesRegex(BridgeError, "absolute"):
                 default_data_dir()
