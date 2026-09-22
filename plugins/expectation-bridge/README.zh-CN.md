@@ -1,106 +1,211 @@
 # 预期桥 · Expectation Bridge
 
-**在 Agent 开始工作前，对齐“做到什么才算完成”。**
+**在 Agent 开始工作前，对齐“做到什么才算完成”，并在任务变化时持续让这份约定可见。**
 
-[English](README.md) · [浏览器演示](https://liulinlin718-netizen.github.io/expectation-bridge/) · [下载](https://github.com/liulinlin718-netizen/expectation-bridge/releases/tag/v0.3.1) · [架构](docs/ARCHITECTURE.md) · [兼容性与验证](docs/COMPATIBILITY.md)
+[English](README.md) · [在线演示](https://liulinlin718-netizen.github.io/expectation-bridge/) · [版本下载](https://github.com/liulinlin718-netizen/expectation-bridge/releases) · [架构](docs/ARCHITECTURE.md) · [参与贡献](CONTRIBUTING.md)
 
-可手动开启的 Codex 插件：复用原有理解和计划，让交付范围、真实阶段、时间估计及其变化更清楚。
+[![CI](https://github.com/liulinlin718-netizen/expectation-bridge/actions/workflows/ci.yml/badge.svg?branch=codex/public-release)](https://github.com/liulinlin718-netizen/expectation-bridge/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 
-你说“简单修一下”，Agent 却开始重构；你要完整功能，却只收到预览。预期桥把这些差异变成执行前和过程中的具体讨论。
+预期桥是一个可按对话开启的 Codex 插件，解决一种常见的 Agent 体验问题：用户与 Agent 对同一项任务的工作量判断经常不同。“简单修一下”可能演变成重构；“做完整功能”也可能只交付一个看起来不错的预览。工作本身未必有问题，但范围、完成深度和时间预期没有被说清楚，最终体验仍然会很差。
 
-![预期桥演示面板](assets/demo.png)
+插件把 Agent 已有的理解与计划整理成一份轻量的预期约定：预期结果、范围、完成深度、里程碑、有依据时的时间区间，以及完成时的验收证据。当真实意图不够明确时，它只追问一个关键问题，不假装已经理解。
 
-## 它做什么
+![预期桥面板：范围、里程碑与修订后的时间估计](assets/demo.png)
 
-- 提取范围与完成深度；有实质歧义时，只问一个聚焦的问题。
-- 在原计划上补充预期，不新增分类器、规划器或模型服务。
-- 显示实际里程碑；有依据才估时，重估时解释原因。
-- 用验收证据说明完成；预览、回合结束、时间耗尽都不自动等于完成。
-- 手动开启、关闭和查看状态；面板只读、本地运行。
+## 为什么需要这个项目
 
-目标是减少预期落差。本早期版本不保证节省时间、预测准确或自动阻止范围变化。
+多数 Agent 界面能显示“正在运行”，但运行状态不等于双方拥有相同预期。一个加载动画无法说明 Agent 如何理解“简单”，正在做原型还是完整功能，也无法解释预计时间为什么发生变化。
 
-## 先试用
+预期桥聚焦三个落差：
 
-直接打开[在线演示](https://liulinlin718-netizen.github.io/expectation-bridge/)，或下载 [expectation-bridge-demo.html](https://github.com/liulinlin718-netizen/expectation-bridge/releases/download/v0.3.1/expectation-bridge-demo.html) 后用浏览器打开。下载版无需 Python、联网或 API Key。也可以下载仓库后打开 [web/index.html](web/index.html)；GitHub 文件预览不会运行 HTML。
+| 落差 | 插件让什么变得可见 |
+|---|---|
+| **意图** | 想要的结果、任务边界与完成深度 |
+| **执行** | 真实里程碑、当前时间估计及其变化原因 |
+| **交付** | 说明约定结果已经完成的具体证据 |
 
-依次体验：模糊需求 → 选择交付范围 → 推进阶段 → 修改估计 → 完成并导出回执。右上角可切换中文与英文，并打开浮窗。
+项目的目标是对齐预期。它不试图让所有任务更快，不会用经过时间伪造完成百分比，也不会在缺少依据时硬给一个精确 ETA。
 
-演示使用明确标注的示例数据，不运行 Agent，也不执行真实任务。
+## 工作方式
 
-## 安装到 Codex
+```mermaid
+flowchart LR
+    A[用户请求] --> B{意图明确吗？}
+    B -- 否 --> C[只追问一个关键问题]
+    B -- 是 --> D[扩展 Agent 的现有计划]
+    C --> D
+    D --> E[对齐结果、范围与深度]
+    E --> F[展示里程碑和时间区间]
+    F --> G{范围或证据变化了吗？}
+    G -- 是 --> H[解释原因并修订]
+    H --> F
+    G -- 否 --> I[用证据完成交付]
+```
 
-需要支持插件的 Codex，以及 Agent 和 hooks 都能以 `python` 调用的 Python 3.10+。
+预期桥复用 Agent 自身的理解与原生计划，不增加第二套规划器、单独的分类器、API Key 或额外模型调用。
 
-在终端运行：
+插件采用克制的判断方式：
+
+- 交付目标明确时，登记约定并沿用已有计划。
+- 仍有会改变交付结果的关键选择时，只提出一个简短问题。
+- 暂时无法可靠估时，就保留“未知”，并说明先要确认什么。
+- 范围、风险或证据变化时，更新估计并记录原因。
+- 预览、回合中断或时间到期都不会自动变成“已完成”。
+
+## 项目包含什么
+
+| 组件 | 作用 |
+|---|---|
+| **预期对齐 Skill** | 引导意图识别、聚焦追问和基于计划的估时 |
+| **生命周期 Hooks** | 将新请求、计划变化、停止与中断同步到当前对话 |
+| **本地控制器** | 保存带版本的记录、防止旧写入覆盖，并支持安全迁移备份 |
+| **只读面板** | 展示约定、里程碑、修订记录与完成证据 |
+| **离线演示** | 无需安装 Codex 或运行 Agent，也能体验完整交互 |
+
+运行时只使用 Python 标准库与原生 HTML、CSS、JavaScript。安装插件后记录仍默认关闭，必须在目标对话中明确开启。
+
+## 先体验再安装
+
+打开[在线浏览器演示](https://liulinlin718-netizen.github.io/expectation-bridge/)，或从[版本发布页](https://github.com/liulinlin718-netizen/expectation-bridge/releases)下载单文件 HTML。下载版无需 Python、网络连接或 API Key。
+
+可以按下面的顺序体验：
+
+1. 输入一个含糊需求。
+2. 选择真正想要的交付结果。
+3. 推进一个里程碑。
+4. 加入范围变化并修订时间估计。
+5. 用证据完成交付并导出回执。
+
+演示使用明确标注的示例数据，不运行 Agent，也不会执行真实任务。
+
+## 安装
+
+需要：
+
+- 支持插件的 Codex 版本
+- Codex 与 hooks 都能以 `python` 调用的 Python 3.10+
+
+安装 GitHub marketplace 与插件：
 
 ```sh
 codex plugin marketplace add liulinlin718-netizen/expectation-bridge
 codex plugin add expectation-bridge@expectation-bridge
 ```
 
-使用本地仓库或解压后的**源码 ZIP** 时，改为在其根目录运行 `codex plugin marketplace add .`。源码包包含 marketplace 和 `plugins/expectation-bridge/`。较小的插件 ZIP 仅包含插件本身。原生安装不要求用户另装 `plugin-creator`。
+然后：
 
-从旧的个人 marketplace 原型迁移时，先在 Codex 移除 `expectation-bridge@personal`，再安装新的 marketplace 条目，避免加载两份插件。任务记录与插件安装文件分开保存。
+1. 新建一个 Codex 对话，让新安装的 Skill 被加载。
+2. 在安装插件的同一个 Codex CLI profile 中打开 `/hooks`。
+3. 审阅预期桥的四条 hook 定义，并信任你接受的内容。
+4. 只在需要预期跟踪的对话中开启插件。
 
-在安装插件的同一个 Codex CLI profile 中打开 `/hooks`，审阅预期桥的四条命令 hook，并信任你接受的定义。新增或修改后的定义需要重新审阅。安装成功、`enabled: true` 都不代表自动 hook 获准执行；未信任的定义会被跳过。见 [OpenAI 官方审阅说明](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)。桌面若使用不同 profile，需要在其支持的入口单独完成审阅。
+新增或发生变化的非托管 hooks 在完成审阅前会被 Codex 跳过。参见 [OpenAI 官方 hooks 信任说明](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)。
 
-新建对话后输入：
+若使用本地仓库或解压后的源码包，请先在仓库根目录运行 `codex plugin marketplace add .`，再运行相同的 `codex plugin add` 命令。源码包是完整 marketplace，较小的插件包只包含插件本体。
+
+## 使用方式
+
+在新对话中直接调用 Skill：
 
 ```text
-$expectation-bridge 开启预期桥。
+$expectation-bridge 开启本对话的预期对齐。
 $expectation-bridge 查看状态。
-$expectation-bridge 关闭预期桥。
+$expectation-bridge 关闭本对话的预期对齐。
 ```
 
-插件全局安装，记录默认关闭。手动开关控制当前对话的记录和后续提示；关闭不会停止原任务，也不能清除已经进入上下文的文字。未启用对话的 hook 仍存在启动开销。
-
-若手动命令有效、自动状态却不更新，先检查 `/hooks`。控制器的 `doctor` 只检查当前环境与数据路径，不读取宿主的 hook 信任状态，也不能证明 hook 进程获得了相同的任务身份。不要用共享的 `session_id` 替代任务 ID。在当前客户端确认自动事件传递前，可显式调用 Skill 记录变更和完成。
-
-需要持续可见时，说“打开本对话的预期桥面板”。浮窗由浏览器实现；支持时使用画中画，否则使用独立窗口。
-
-0.3.1 版提供统一命令 `python <plugin-root>/scripts/expectation.py panel`，自动复用对话身份和数据目录；打开面板不会启用记录。已有任务更新必须带最新版本号；重新开启保留记录，但不会把旧回合误报为已恢复执行。
-
-## 边界
-
-### 长期保存与升级
-
-**0.3.1 版**默认存于 `~/.expectation-bridge`，Windows 为 `%USERPROFILE%\.expectation-bridge`。它独立于插件缓存、临时目录和 `CODEX_HOME`，相同系统用户及对话 ID 在换 Codex profile 或升级缓存后仍可读回。从 v0.3.0 升级时，请按下方步骤迁移其临时目录中的记录。
-
-希望放到 D 盘时，在 agent 命令与 hooks 共用的环境中将 `EXPECTATION_BRIDGE_DATA` 设为绝对路径，例如 `D:/My Records/expectation-bridge`。单次 `--data-dir` 参数优先；`status`、`doctor` 返回真实位置，`panel` 沿用它。插件不会替你修改全局环境或宿主配置。
-
-Windows CLI 可在启动 Codex 的同一个 PowerShell 终端设置：
-
-```powershell
-$env:EXPECTATION_BRIDGE_DATA = 'D:/My Records/expectation-bridge'
-codex
-```
-
-这只影响当前进程环境；已经打开的桌面应用不会自动继承新终端变量。桌面宿主需配置自己的启动环境并重启，先检查 `status` 返回路径，再开启记录。
-
-升级前暂停旧记录写入，先预览、再复制旧目录：
+也可以用自然语言：
 
 ```text
-python <plugin-root>/scripts/expectation.py migrate --from <旧数据目录>
-python <plugin-root>/scripts/expectation.py migrate --from <旧数据目录> --apply
+为这个任务开启预期桥。
+打开本对话的预期面板。
+关闭这里的预期跟踪。
 ```
 
-迁移不删除原文件、不覆盖目标已有的不同记录；有冲突或坏文件会逐项说明，部分成功可以重试。保留预期、版本、历史、完成证据和启用开关，清除旧回合的活动绑定，不把保存记录误报为当前正在执行。`doctor` 可提示仍存在的旧默认位置；旧环境已变更时使用先前返回的数据路径。临时文件已经被删除则无法凭空找回。
+插件安装后可供 Codex 使用，但记录开关按当前对话隔离。关闭只会停止后续记录与提示，不会停止原任务。
 
-备份整个数据目录即可，无需复制插件缓存或登录资料。恢复到新位置时，在 `migrate` 前加 `--data-dir <目标目录>`，以备份目录作为 `--from`。换系统用户／实际 home 路径需显式迁移。卸载插件不删除这些记录，手动删除数据目录会删除它们。
+### 一份约定的示例
 
-- 时间从首次登记起计算，包括之后的等待；无依据时保留未知。阶段数量和经过时间不是完成百分比。
-- 记录留在本地，实时面板需要访问凭据。不要分享实时 URL；导出回执前也请检查内容。
-- 本插件不增加遥测或模型服务；原 Agent 的服务处理规则仍然适用。
-- 自动 hooks 依赖宿主提供独立对话身份；缺失或出错时静默跳过。隔离宿主的实际 fork ID 和显式记录隔离已检查；自动事件、fork 后 hook 身份和用户体验收益仍待验证。
+| 字段 | 示例 |
+|---|---|
+| 结果 | 恢复密码登录 |
+| 范围 | 用户报告的登录失败 |
+| 深度 | 修复问题并完成相关回归检查 |
+| 估时 | 复现失败路径之前暂时未知 |
+| 修订 | 同时影响会话续期；增加一个里程碑并修改时间区间 |
+| 完成 | 测试通过，约定的登录流程已经验证 |
 
-## 参与开发
+### 打开面板
 
-公开仓库中先进入 `plugins/expectation-bridge`，再运行：
+对 Codex 说：
+
+```text
+打开本对话的预期桥面板。
+```
+
+面板只读；可以在浏览器窗口打开，在支持时使用画中画，并导出便于审阅的回执。打开面板不会自动开启记录。
+
+## 数据与隐私
+
+- 记录默认只保存在本机的 `~/.expectation-bridge`，Windows 对应 `%USERPROFILE%\.expectation-bridge`。
+- 面板服务只监听 `127.0.0.1`，并要求访问凭据。
+- 插件不增加遥测、外部模型服务或 API Key。
+- 实时面板 URL 包含访问凭据，请勿分享；分享导出回执前也应检查内容。
+- 卸载插件不会删除已保存记录；只有在确实希望清除数据时才删除数据目录。
+
+若希望使用其他持久目录，请在 Codex 与 hooks 共用的环境中把 `EXPECTATION_BRIDGE_DATA` 设为绝对路径。`status`、`doctor` 和 `panel` 会报告或复用实际选择的目录。
+
+记录迁移默认先预览，并保留来源文件：
+
+```sh
+python <插件目录>/scripts/expectation.py migrate --from <旧记录或备份目录>
+python <插件目录>/scripts/expectation.py migrate --from <旧记录或备份目录> --apply
+```
+
+目标目录中已有的不同记录会被标记为冲突，绝不会直接覆盖。
+
+## 设计原则与边界
+
+- **沿用原计划：** 扩展 Agent 已有计划，不与它争夺规划权。
+- **诚实表达未知：** 没有依据时，未知比虚假的精确更有价值。
+- **解释变化：** 范围和时间变化时记录原因，不用进度百分比掩盖偏移。
+- **对话级隔离：** 开关与记录依赖宿主提供的独立对话身份。
+- **基于证据交付：** 保存 Agent 提交的验收说明，但不声称插件亲自执行或独立证明了这些检查。
+- **明确开启：** 安装插件并不等于在所有对话中自动记录。
+
+时间估计仅供参考，可能出错，也应在出现新证据时改变。宿主需要为自动同步提供稳定且独立的对话身份；身份缺失时，hook 会跳过事件，避免把不同对话的记录混在一起。
+
+## 仓库结构
+
+```text
+plugins/expectation-bridge/
+├── .codex-plugin/   插件清单
+├── skills/          Agent 指令与示例
+├── hooks/           Codex 生命周期集成
+├── scripts/         控制器、存储与面板服务
+├── web/             面板与离线演示
+├── tests/           运行时、持久化与打包检查
+└── docs/            架构与兼容性说明
+```
+
+数据模型与运行流程见[架构说明](docs/ARCHITECTURE.md)。
+
+## 参与贡献
+
+欢迎提交 Issue 和 Pull Request。一个有价值的问题报告应包含：原始请求、期望交付物、Agent 看起来如何理解任务，以及体验从哪里开始偏离。
+
+在公开仓库中进入 `plugins/expectation-bridge` 后运行：
 
 ```sh
 python -m unittest discover -s tests -v
+node --check web/app.js
+node --check web/demo.js
 python tools/package.py
 ```
 
-运行时只有 Python 标准库和原生网页代码。见[贡献指南](CONTRIBUTING.md)、[已验证范围](docs/COMPATIBILITY.md)、[发布实验](docs/LAUNCH.md)。采用 [MIT 许可证](LICENSE)。
+提交修改前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要创建公开 Issue。
+
+## 许可证
+
+[MIT](LICENSE)

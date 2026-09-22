@@ -1,51 +1,113 @@
 # Expectation Bridge
 
-**Agree on what done means before your coding agent starts.**
+**Align on what “done” means before an agent starts — and keep that agreement visible while the work changes.**
 
-[中文](plugins/expectation-bridge/README.zh-CN.md) · [Try the demo](https://liulinlin718-netizen.github.io/expectation-bridge/) · [Download](https://github.com/liulinlin718-netizen/expectation-bridge/releases/tag/v0.3.1) · [How it works](plugins/expectation-bridge/docs/ARCHITECTURE.md) · [Compatibility](plugins/expectation-bridge/docs/COMPATIBILITY.md)
+[中文](plugins/expectation-bridge/README.zh-CN.md) · [Live demo](https://liulinlin718-netizen.github.io/expectation-bridge/) · [Releases](https://github.com/liulinlin718-netizen/expectation-bridge/releases) · [Architecture](plugins/expectation-bridge/docs/ARCHITECTURE.md) · [Contributing](plugins/expectation-bridge/CONTRIBUTING.md)
 
-An opt-in Codex plugin that makes the intended deliverable, actual milestones and revised time estimates visible in your existing conversation.
+[![CI](https://github.com/liulinlin718-netizen/expectation-bridge/actions/workflows/ci.yml/badge.svg?branch=codex/public-release)](https://github.com/liulinlin718-netizen/expectation-bridge/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](plugins/expectation-bridge/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 
-You ask for “a quick fix.” Your agent starts a redesign. Or you ask for a complete feature and get a promising preview. Expectation Bridge makes that mismatch something you can discuss before it becomes a disappointing handoff.
+Expectation Bridge is an opt-in Codex plugin for a common agent UX problem: users and agents often estimate the same task very differently. A “quick fix” can turn into a redesign; a “complete feature” can end as a promising preview. The work may be reasonable, but the experience still feels wrong because scope, depth and time expectations were never made explicit.
 
-![The English demo dashboard with scope, milestones and time estimates](plugins/expectation-bridge/assets/demo.png)
+The plugin turns the agent's existing understanding and plan into a lightweight expectation agreement: intended outcome, scope, completion depth, milestones, a justified time range when one is available, and evidence for completion. When the intent is unclear, it asks one focused question instead of pretending to know.
 
-## What it does
+![Expectation Bridge dashboard showing scope, milestones and a revised estimate](plugins/expectation-bridge/assets/demo.png)
 
-- **Clarifies the deliverable:** reuses your agent’s understanding to identify scope and depth; asks one focused question when a meaningful choice remains.
-- **Extends the existing plan:** no separate planner, classifier, API key or model call.
-- **Shows honest progress:** actual milestones, a justified time range when available, and a reason when the estimate changes.
-- **Closes with evidence:** a preview, a stopped turn or an expired estimate is not automatically “done.”
-- **Stays optional:** enable, disable or check status manually. The dashboard is local and read-only.
+## Why this project exists
 
-This is an early release for testing expectation alignment. It does not guarantee faster work, accurate ETAs or prevention of scope changes.
+Agent interfaces usually show activity, but activity is not the same as shared expectations. A spinner cannot tell you whether the agent understood “small,” whether it is building a prototype or a finished feature, or why an estimate changed.
 
-## Try it in a minute
+Expectation Bridge focuses on three gaps:
 
-Open the [live demo](https://liulinlin718-netizen.github.io/expectation-bridge/), or download [expectation-bridge-demo.html](https://github.com/liulinlin718-netizen/expectation-bridge/releases/download/v0.3.1/expectation-bridge-demo.html) and open it in your browser. The downloaded file needs no installation or network connection. The [demo source](plugins/expectation-bridge/web/index.html) also works after downloading the repository; GitHub’s file viewer does not run HTML.
+| Gap | What the plugin makes visible |
+|---|---|
+| **Intent** | The requested outcome, boundaries and expected completion depth |
+| **Execution** | Real milestones and the current estimate, including why it changed |
+| **Handoff** | Concrete evidence that the agreed result was delivered |
 
-Try an unclear request → choose a deliverable → advance a milestone → revise the estimate → finish with evidence. Switch between English and Chinese, open a floating view, or export the receipt.
+Its goal is expectation alignment. It does not try to make every task faster, turn elapsed time into a fake percentage, or force a precise ETA when the agent does not have enough evidence.
 
-**Demo data is scripted.** The browser does not run an agent or execute your task.
+## How it works
 
-## Install in Codex
+```mermaid
+flowchart LR
+    A[User request] --> B{Intent clear?}
+    B -- No --> C[Ask one focused question]
+    B -- Yes --> D[Extend the existing plan]
+    C --> D
+    D --> E[Agree on outcome, scope and depth]
+    E --> F[Show milestones and a time range]
+    F --> G{Scope or evidence changed?}
+    G -- Yes --> H[Explain and revise]
+    H --> F
+    G -- No --> I[Finish with evidence]
+```
 
-Requires a Codex build with plugins and Python 3.10+ available as `python` to the agent and hooks.
+Expectation Bridge reuses the agent's native reasoning and plan. It does not add a second planner, a separate classifier, an API key or another model call.
 
-Run in your terminal:
+The plugin is deliberately conservative:
+
+- If the intended deliverable is clear, it records the agreement and starts with the existing plan.
+- If a meaningful choice remains, it asks one short clarification question.
+- If timing cannot be justified yet, it says the estimate is unknown and names what must be learned first.
+- If scope, risk or evidence changes, it revises the estimate and records the reason.
+- A preview, an interrupted turn or an expired estimate never becomes “done” by itself.
+
+## What is included
+
+| Component | Purpose |
+|---|---|
+| **Expectation skill** | Guides intent alignment, focused clarification and plan-aware estimates |
+| **Lifecycle hooks** | Synchronize prompts, plan changes, stops and interruptions with the current conversation |
+| **Local controller** | Stores versioned records, prevents stale writes and supports safe backup migration |
+| **Read-only dashboard** | Shows the agreement, milestones, revisions and completion evidence |
+| **Offline demo** | Lets anyone explore the interaction without installing Codex or running an agent |
+
+Runtime code uses the Python standard library and plain HTML, CSS and JavaScript. Records are disabled until the plugin is explicitly enabled for a conversation.
+
+## Try the experience first
+
+Open the [live browser demo](https://liulinlin718-netizen.github.io/expectation-bridge/), or download the standalone HTML file from [Releases](https://github.com/liulinlin718-netizen/expectation-bridge/releases). The downloaded demo needs no Python, network connection or API key.
+
+Try this sequence:
+
+1. Start with an ambiguous request.
+2. Choose the intended deliverable.
+3. Advance a milestone.
+4. Introduce a scope change and revise the estimate.
+5. Finish with evidence and export the receipt.
+
+The demo uses clearly labeled sample data. It does not run an agent or execute a real task.
+
+## Install
+
+Requirements:
+
+- A Codex build with plugin support
+- Python 3.10+ available as `python` to Codex and its hooks
+
+Install the GitHub marketplace and plugin:
 
 ```sh
 codex plugin marketplace add liulinlin718-netizen/expectation-bridge
 codex plugin add expectation-bridge@expectation-bridge
 ```
 
-For a local checkout or extracted **source ZIP**, use `codex plugin marketplace add .` from its root instead. This public marketplace includes `plugins/expectation-bridge/`. The smaller plugin ZIP is the payload, not the complete marketplace. Native installation needs no `plugin-creator` helper on the user’s machine.
+Then:
 
-Upgrading from the earlier personal-marketplace prototype? Remove `expectation-bridge@personal` in Codex before installing this separate marketplace entry to avoid loading two copies. Saved task records are separate from the plugin installation.
+1. Start a new Codex conversation so the bundled skill is loaded.
+2. In the same Codex CLI profile, open `/hooks`.
+3. Review the four Expectation Bridge hook definitions and trust the ones you accept.
+4. Enable the plugin only in conversations where you want expectation tracking.
 
-In the same Codex CLI profile where you installed the plugin, open `/hooks`, review the four Expectation Bridge command hooks, and trust the definitions you accept. New or changed definitions need review again. Installation and `enabled: true` alone do not authorize automatic hooks; Codex skips untrusted definitions. See [OpenAI's hook review instructions](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks). A desktop using a different profile needs its own supported review flow.
+Codex skips new or changed non-managed hooks until they are reviewed. See the [official hook trust documentation](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks).
 
-Start a new Codex conversation, then use:
+For a local checkout or extracted source archive, run `codex plugin marketplace add .` from the repository root, followed by the same `codex plugin add` command. The source archive is a complete marketplace; the smaller plugin archive is the plugin payload.
+
+## Use
+
+In a new conversation, invoke the skill directly:
 
 ```text
 $expectation-bridge Enable expectation alignment for this conversation.
@@ -53,70 +115,97 @@ $expectation-bridge Show status.
 $expectation-bridge Turn off expectation alignment.
 ```
 
-Recording starts off. The plugin is installed globally; the recording switch applies to the current conversation. Turning it off stops subsequent records and guidance, not your task. Registered hooks still have a small process-startup cost in inactive conversations.
+Typical natural-language requests also work:
 
-If explicit commands work but automatic updates do not, check `/hooks` first. The controller's `doctor` checks its current environment and data path; it does not inspect host hook trust or prove that hook processes receive the same task identity. Never use a shared `session_id` as a replacement task ID. Until automatic delivery is verified in your client, use explicit Skill calls to record changes and completion.
+```text
+Enable Expectation Bridge for this task.
+Show the expectation dashboard for this conversation.
+Turn off expectation tracking here.
+```
 
-To see a live panel, ask: **“Show the Expectation Bridge dashboard for this conversation.”** Floating views use browser picture-in-picture where supported, otherwise a separate window.
+The installation is available to Codex, while the recording switch is isolated to the current conversation. Turning it off stops future records and guidance; it does not stop the underlying task.
 
-Version 0.3.1 adds one controller command, `python <plugin-root>/scripts/expectation.py panel`, which reuses the conversation identity and data location. Opening the panel never enables recording. Existing-task updates require the latest revision; re-enabling recording preserves work without claiming an old turn resumed.
-
-## What an agreement looks like
+### Example agreement
 
 | Field | Example |
 |---|---|
 | Outcome | Restore password login |
 | Scope | The reported login failure |
-| Depth | A fix and relevant regression checks |
-| Time | Unknown until the cause and checks are understood |
-| Change | The issue also affects session renewal; explain the added work |
-| Done | Tests passed and the agreed flow was verified |
+| Depth | Fix plus relevant regression checks |
+| Estimate | Unknown until the failing path is reproduced |
+| Revision | Session renewal is also affected; add one milestone and revise the range |
+| Done | Tests pass and the agreed login flow is verified |
 
-Time estimates start at the first recorded plan and include later waiting. Elapsed time and completed step counts are never treated as a completion percentage.
+### Open the dashboard
 
-## Privacy and limits
+Ask Codex:
 
-### Persistent records and upgrades
-
-Version **0.3.1** defaults to `~/.expectation-bridge` (`%USERPROFILE%\.expectation-bridge` on Windows), independently of the plugin cache, temporary directory and `CODEX_HOME`. Cache replacement or a different Codex profile does not erase records for the same operating-system user and conversation ID. When upgrading from v0.3.0, migrate its temporary records as described below.
-
-To choose a durable directory on another drive, set `EXPECTATION_BRIDGE_DATA` to an **absolute path**, for example `D:/My Records/expectation-bridge`, in the environment shared by agent commands and hooks. `--data-dir` overrides it for that invocation. `status` and `doctor` report the actual directory; `panel` uses the same selection. The plugin never changes global environment or host configuration for you.
-
-Windows, in the PowerShell session used to launch Codex:
-
-```powershell
-$env:EXPECTATION_BRIDGE_DATA = 'D:/My Records/expectation-bridge'
-codex
+```text
+Show the Expectation Bridge dashboard for this conversation.
 ```
 
-This sets only that process environment. An already-running desktop app does not inherit a new terminal variable; configure its launch environment and restart it, then check `status` before recording.
+The dashboard is read-only. It can open in a browser window, use picture-in-picture where supported, and export a reviewable receipt. Opening it does not enable recording.
 
-Before cleaning an earlier installation's temporary records, stop its writers and copy them with the installed controller:
+## Data and privacy
+
+- Records stay on the local machine by default in `~/.expectation-bridge` (`%USERPROFILE%\.expectation-bridge` on Windows).
+- The dashboard server binds to `127.0.0.1` and requires an access token.
+- The plugin adds no telemetry, external model service or API key.
+- Live dashboard URLs contain access credentials; do not share them. Review exported receipts before sharing.
+- Uninstalling the plugin does not delete saved records. Delete the data directory only when you intend to remove them.
+
+To use another durable location, set `EXPECTATION_BRIDGE_DATA` to an absolute path in the environment shared by Codex and its hooks. `status`, `doctor` and `panel` report or reuse the selected location.
+
+Safe record migration is preview-first and preserves the source:
 
 ```sh
-python <plugin-root>/scripts/expectation.py migrate --from <old-data-dir>
-python <plugin-root>/scripts/expectation.py migrate --from <old-data-dir> --apply
+python <plugin-root>/scripts/expectation.py migrate --from <old-or-backup-data-dir>
+python <plugin-root>/scripts/expectation.py migrate --from <old-or-backup-data-dir> --apply
 ```
 
-The first command previews without changing records. Applying copies valid records and leaves the source unchanged. Existing differing records are reported as conflicts, never replaced; partial copies can be retried. Old live-turn bindings are cleared, while expectations, revisions, history, completed evidence and the recording switch remain. `doctor` locates the previous temporary default when still available; use the old reported path if its environment changed. Already-deleted temporary data cannot be recovered by this tool.
+Different existing destination records are reported as conflicts and are never overwritten.
 
-Back up the **data directory**, separately from plugin installation. To restore that backup to a new location, select the destination with `--data-dir` before `migrate`, and use the backup as `--from`. Changing the actual OS user/home needs this explicit copy. Uninstalling the plugin does not delete records; deleting its data directory does.
+## Design principles and limits
 
-Records stay on your machine; the live server binds to `127.0.0.1` and requires an access token. This plugin adds no telemetry or model service. Your agent provider’s own processing still applies. Do not share a live dashboard URL; share the exported receipt after reviewing its contents.
+- **Plan-aware:** extend the agent's existing plan instead of competing with it.
+- **Honest uncertainty:** prefer an unknown estimate to unsupported precision.
+- **Revision over theater:** explain changed scope and timing instead of hiding drift behind a progress percentage.
+- **Conversation isolation:** keep switches and records tied to an independent conversation identity supplied by the host.
+- **Evidence-based handoff:** store claimed verification without pretending the plugin independently ran or proved it.
+- **Opt-in operation:** installation alone does not enable recording for every conversation.
 
-Automatic hooks depend on the host supplying a trusted independent conversation identity. Missing identity or hook errors make the hook return silently. Explicit invocation has been exercised; automatic host-event coverage, hook identity after fork and real-user benefit remain under evaluation. Actual fork IDs and explicit record isolation have been checked in an isolated host. [See what is tested](plugins/expectation-bridge/docs/COMPATIBILITY.md).
+Time estimates are advisory. They can be wrong, and they should change when new evidence appears. Host environments must provide a stable, independent conversation identity for automatic synchronization; missing identity causes the hook to skip the event rather than mix records.
 
-## Contribute
+## Repository layout
 
-In the public repository, first run `cd plugins/expectation-bridge`. From the plugin source directory:
+```text
+plugins/expectation-bridge/
+├── .codex-plugin/   Plugin manifest
+├── skills/          Agent instructions and examples
+├── hooks/           Codex lifecycle integration
+├── scripts/         Controller, storage and dashboard server
+├── web/             Dashboard and offline demo
+├── tests/           Runtime, persistence and packaging checks
+└── docs/            Architecture and compatibility notes
+```
+
+See [Architecture](plugins/expectation-bridge/docs/ARCHITECTURE.md) for the data model and runtime flow.
+
+## Contributing
+
+Issues and pull requests are welcome. Good reports include the original request, the expected deliverable, what the agent appeared to understand, and where the experience diverged.
+
+From `plugins/expectation-bridge` in the public repository:
 
 ```sh
 python -m unittest discover -s tests -v
+node --check web/app.js
+node --check web/demo.js
 python tools/package.py
 ```
 
-Runtime uses the Python standard library and plain HTML/CSS/JavaScript. CI is configured for Windows and Linux; unavailable official-helper integration tests are explicitly skipped.
+Read [CONTRIBUTING.md](plugins/expectation-bridge/CONTRIBUTING.md) before submitting a change. Please report security issues through [SECURITY.md](plugins/expectation-bridge/SECURITY.md), not a public issue.
 
-See [contribution guidelines](plugins/expectation-bridge/CONTRIBUTING.md), [architecture](plugins/expectation-bridge/docs/ARCHITECTURE.md), [security reporting](plugins/expectation-bridge/SECURITY.md) and the [launch experiment](plugins/expectation-bridge/docs/LAUNCH.md). Useful feedback includes a concrete expectation mismatch, the intended deliverable, and whether the plugin’s clarification helped.
+## License
 
-Licensed under [MIT](plugins/expectation-bridge/LICENSE).
+[MIT](plugins/expectation-bridge/LICENSE)
