@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0
+
+- Make the first visible result an agreed delivery and time budget, or a focused scope question / named timing uncertainty, before substantive work. Reuse the existing plan and continue clear tasks without extra approval.
+- Repair the skipped-first-plan hook. Add `--brief record` to return an initial announcement payload in the same record call; terminal tasks do not produce a briefing.
+- Put the budget ahead of stages in the bilingual dashboard. The demo now shows the announcement before simulated execution; exporting a record is optional.
+- Qualify learning by immutable estimate origin. Exclude late and unknown-origin budgets, keep old unqualified samples out of the new cohort, and complete exclusion reasons when the task finishes.
+- Keep clarification waits out of execution time. Test that historical calibration reaches the next initial briefing before its actual outcome exists.
+- Include the full local learning, budget-clock and visualization modules introduced in 0.4.0 in the public release. No Codex runtime modifications or extra runtime model calls.
+
+## 0.4.0
+
+- Add plan-time budgets, explicitly recorded pause intervals and anchored remaining estimates. Preserve initial predictions and legacy clock semantics.
+- Add opt-in local SQLite calibration with conversation, project and machine scopes, chronological shadow evaluation and bounded statistics. Never call an extra model or change the host runtime.
+- Add a bilingual budget timeline, waiting/unknown/recovery states, learning evidence and interactive learning examples.
+- Add compact acknowledgements, semantic no-op records and a single finish operation for final milestones plus evidence.
+- Keep schema 1 readable; preserve original bytes before upgrading existing records to schema 2. Learning is off for existing installations.
+
 ## 0.3.1 — Public preview
 
 - Reject damaged saved-state structures at read and migration boundaries; preserve originals for repair and retry.

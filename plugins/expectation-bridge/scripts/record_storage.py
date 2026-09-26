@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import stat
 
-from bridge_core import BridgeError, MAX_BYTES, Store, legacy_data_dir, validate_state
+from bridge_core import BridgeError, MAX_BYTES, SCHEMA_VERSION, Store, legacy_data_dir, validate_state
 
 
 def checked_path(path):
@@ -63,10 +63,15 @@ def read_record(path):
 
 def restored_state(state):
     restored = copy.deepcopy(state)
+    restored["schema_version"] = SCHEMA_VERSION
     # A saved turn binding is not evidence of a live turn in a new installation.
     restored["active_turn_id"] = None
     if restored.get("task"):
         restored["task"]["turn_id"] = None
+        task = restored["task"]
+        if task.get("clock") and task["clock"]["mode"] != "finished":
+            from budget import transition
+            transition(task, "unknown", task["updated_at"], "Restored record; current execution is unconfirmed")
     if restored.get("activity_state") not in {"completed", "interrupted", "turn_stopped"}:
         restored["activity_state"] = "unknown"
     return restored

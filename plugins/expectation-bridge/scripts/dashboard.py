@@ -147,7 +147,18 @@ def create_server(data_dir: Path, thread_id: str, port: int = 0, *, token: str |
     if state_provider is None:
         from bridge_core import Store, build_view
         store = Store(Path(data_dir))
-        state_provider = lambda: build_view(store.read(thread_id))
+        def state_provider():
+            state = store.read(thread_id)
+            view = build_view(state)
+            # Learning queries are opt-in, and never expose other conversations.
+            if state["enabled"] and state.get("learning", {}).get("enabled"):
+                import sqlite3
+                from calibration import Calibration
+                try:
+                    view["learning_summary"] = Calibration(store.data_dir).summary(state["learning"])
+                except (OSError, ValueError, sqlite3.Error):
+                    view["learning_summary"] = {"mode": "unavailable"}
+            return view
     return DashboardServer(port, thread_id, token or secrets.token_urlsafe(32), state_provider)
 
 

@@ -15,8 +15,9 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+import budget as budgets
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_HISTORY = 20
 MAX_EVENTS = 100
 MAX_BYTES = 2 * 1024 * 1024
@@ -138,7 +139,7 @@ def validate_record(payload):
 
 def validate_state(state, thread_id=None):
     """Check persisted structures consumed by writers and the read-only view."""
-    if (not isinstance(state, dict) or state.get("schema_version") != SCHEMA_VERSION
+    if (not isinstance(state, dict) or state.get("schema_version") not in (1, SCHEMA_VERSION)
             or not isinstance(state.get("enabled"), bool)):
         raise BridgeError("Unsupported record schema.")
     identity = validate_thread(state.get("thread_id"))
@@ -160,10 +161,15 @@ def validate_state(state, thread_id=None):
         revisions = task.get("revisions")
         if not isinstance(revisions, list) or any(not isinstance(item, dict) for item in revisions):
             raise BridgeError("Stored task revisions must be an array of objects.")
-        if task.get("status") not in ("needs_clarification", "estimating", "running", "interrupted", "completed"):
+        if task.get("status") not in ("needs_clarification", "estimating", "running", "interrupted", "completed", "cancelled", "failed"):
             raise BridgeError("Invalid stored task status.")
         try:
             validate_record({**task, "reason": "Validate stored record"})
+            if "clock" in task:
+                budgets.validate_clock(task["clock"])
+                for key in ("raw", "initial_raw", "initial_display"):
+                    budgets.time_range(task["budget"].get(key))
+                budgets.context(task["budget"]["context"])
             build_view({**state, "task": task})
         except BridgeError:
             raise
@@ -204,13 +210,16 @@ class Store:
                 "enabled": False, "task": None, "history": [], "events": [],
                 "active_turn_id": None, "revision_counter": 0, "activity_state": "unknown"}
 
-    def read(self, thread_id):
+    def read(self, thread_id, *, reconcile_learning=False):
         if not self._path(thread_id).exists():
             return self._empty(thread_id)
         # Windows replacement can fail while a reader holds the destination
         # open. Readers share the writer lock; missing states stay side-effect free.
         with self._lock(thread_id):
-            return self._read(thread_id)
+            state = self._read(thread_id)
+            if reconcile_learning:
+                self._sync_learning(state)
+            return state
 
     def _read(self, thread_id):
         path = self._path(thread_id)
@@ -263,6 +272,13 @@ class Store:
 
     def _write(self, state):
         target = self._path(state["thread_id"])
+        if state["schema_version"] == 1:
+            # Preserve the original v1 bytes for an explicit downgrade. Never overwrite.
+            backup = target.with_suffix(".v1-backup")
+            if target.exists() and not backup.exists():
+                with backup.open("xb") as handle:
+                    handle.write(target.read_bytes())
+            state["schema_version"] = SCHEMA_VERSION
         content = json.dumps(state, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
         if len(content) > MAX_BYTES:
             raise BridgeError("State exceeds the size limit; start a new task to archive old revisions.")
@@ -294,9 +310,45 @@ class Store:
             return state
         with self._lock(thread_id):
             state = self._read(thread_id)
-            state.update(enabled=False, updated_at=utc_now())
+            now = utc_now()
+            if state.get("task"):
+                budgets.transition(state["task"], "unknown", now, "Recording disabled")
+            state.update(enabled=False, updated_at=now)
             self._write(state)
             return state
+
+    def learning(self, thread_id, scope=None, project=None, clear=False):
+        from calibration import Calibration, digest
+        with self._lock(thread_id):
+            state = self._read(thread_id)
+            settings = state.get("learning", {"enabled": False, "scope": "thread", "key": digest("thread", thread_id)})
+            if scope is not None:
+                if scope not in {"off", "thread", "project", "machine"}:
+                    raise BridgeError("Unknown learning scope.")
+                if scope == "off":
+                    settings = {**settings, "enabled": False}
+                else:
+                    if not state["enabled"]:
+                        raise BridgeError("Enable this conversation before enabling learning.")
+                    if scope == "project" and (not project or not Path(project).is_dir()):
+                        raise BridgeError("Project learning requires --project pointing to the project directory.")
+                    identity = thread_id if scope == "thread" else os.path.normcase(str(Path(project).resolve())) if scope == "project" else "local"
+                    settings = {"enabled": True, "scope": scope, "key": digest(scope, identity)}
+                state["learning"] = settings
+                self._write(state)
+            if clear:
+                Calibration(self.data_dir).clear(settings)
+            return Calibration(self.data_dir).summary({**settings, "enabled": settings.get("enabled", False) and state["enabled"]})
+
+    def _sync_learning(self, state):
+        if not state["enabled"] or not state.get("learning", {}).get("enabled") or not (state.get("task") or {}).get("budget"):
+            return
+        import sqlite3
+        from calibration import Calibration
+        try:
+            Calibration(self.data_dir).sync(state["task"], state["learning"])
+        except (OSError, ValueError, sqlite3.Error):
+            state["learning_warning"] = "statistics_unavailable"  # Completion is already durable.
 
     @staticmethod
     def _check_revision(payload, task):
@@ -311,7 +363,15 @@ class Store:
                 raise ConflictError(f"Stale revision: expected {revision}, current {actual}.")
 
     def record(self, thread_id, payload):
-        data = validate_record(payload)
+        modern = "budget" in payload or "remaining" in payload
+        raw = budgets.time_range(payload.get("budget")) if "budget" in payload else None
+        remaining = budgets.time_range(payload.get("remaining")) if "remaining" in payload else None
+        estimate_timing = payload.get("estimate_timing", "unknown")
+        if estimate_timing not in {"before_work", "after_work_started", "unknown"}:
+            raise BridgeError("estimate_timing must be before_work, after_work_started or unknown.")
+        data = validate_record({**payload, **({"forecast": raw or remaining} if modern else {})})
+        if "activity" in payload and payload["activity"] not in {"running", "waiting", "paused"}:
+            raise BridgeError("activity must be running, waiting or paused.")
         if not self.read(thread_id)["enabled"]:
             raise BridgeError("This thread is not enabled. Explicitly activate it first.")
         with self._lock(thread_id):
@@ -321,7 +381,7 @@ class Store:
             old = state.get("task")
             self._check_revision(payload, old)
             same = old and old["task_id"] == data["task_id"]
-            if same and old["status"] == "completed":
+            if same and old["status"] in budgets.TERMINAL:
                 raise ConflictError("Completed tasks are immutable; use a new task_id for follow-up work.")
             if not same and any(item["task_id"] == data["task_id"] for item in state.get("history", [])):
                 raise ConflictError("This task_id was archived; use a new task_id for follow-up work.")
@@ -329,12 +389,81 @@ class Store:
                 old["archived_at"] = utc_now()
                 state["history"] = (state.get("history", []) + [old])[-MAX_HISTORY:]
             now = utc_now()
+            if modern and same and "clock" not in old:
+                raise BridgeError("Legacy tasks retain their original clock; use forecast until this task finishes.")
+            if same and "clock" in old and not modern:
+                raise BridgeError("This task uses budget/remaining; do not send a legacy forecast.")
+            if remaining and not same:
+                raise BridgeError("A new task needs budget (or budget=null), not remaining.")
+            signature = hashlib.sha256(json.dumps({k: v for k, v in payload.items() if k not in {"expected_revision", "reason"}}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            if same and modern and old.get("last_record") == signature and old.get("turn_id") == state.get("active_turn_id"):
+                self._sync_learning(state)
+                return state
             task = old if same else {
                 "started_at": now, "initial_forecast": None, "revision": 0,
                 "revisions": [], "finished_at": None, "completion_evidence": [],
                 "timing_basis": "first_record",
             }
             reason = data.pop("reason")
+            prior_expectation = task.get("expectation")
+            if modern:
+                if not same:
+                    if "budget" not in payload:
+                        raise BridgeError("A new task requires budget, which may be null.")
+                    task["clock"] = budgets.new_clock(now)
+                    task["timing_basis"] = budgets.TIMING_BASIS
+                    ctx = budgets.context(payload.get("budget_context"))
+                    if ctx["model"] == "unknown" and state.get("observed_model"):
+                        ctx["model"] = state["observed_model"]
+                    learning = {"mode": "off", "sample_count": 0}
+                    if state.get("learning", {}).get("enabled"):
+                        import sqlite3
+                        from calibration import Calibration
+                        try:
+                            learning = Calibration(self.data_dir).predict(state["learning"], data["task_id"], thread_id, raw, ctx, now, budgets.TIMING_BASIS, estimate_timing)
+                        except (OSError, ValueError, sqlite3.Error):
+                            learning = {"mode": "unavailable", "sample_count": 0}
+                    shown = ({**raw, **learning["candidate"]} if raw and learning["mode"] == "applied" else raw)
+                    task["budget"] = {"issued_at": now, "raw": raw, "initial_raw": copy.deepcopy(raw),
+                                      "initial_display": copy.deepcopy(shown), "context": ctx, "learning": learning,
+                                      "estimate_timing": estimate_timing,
+                                      "scope_changed": False, "remaining": None}
+                    data["forecast"] = shown
+                else:
+                    budget = task["budget"]
+                    if "estimate_timing" in payload and estimate_timing != budget.get("estimate_timing", "unknown"):
+                        raise BridgeError("The initial estimate timing is immutable; do not relabel a late estimate.")
+                    if prior_expectation and any(prior_expectation[k] != data["expectation"][k] for k in ("outcome", "scope", "depth")):
+                        budget["scope_changed"] = True
+                    if "budget_context" in payload:
+                        supplied_context = budgets.context(payload["budget_context"])
+                        if supplied_context["model"] == "unknown":
+                            supplied_context["model"] = budget["context"]["model"]
+                        if supplied_context != budget["context"]:
+                            raise BridgeError("Keep initial budget_context; start a new task for a different execution environment.")
+                    if state.get("observed_model", budget["context"]["model"]) != budget["context"]["model"]:
+                        if "model_changed" not in task["clock"]["issues"]:
+                            task["clock"]["issues"].append("model_changed")
+                    data["forecast"] = task["forecast"]
+                    if "budget" in payload and raw != budget["raw"]:
+                        budget["raw"] = raw
+                        data["forecast"] = raw  # Revisions do not reuse the initial calibration multiplier.
+                        budget["remaining"] = None
+                    if "remaining" in payload:
+                        anchor = budgets.clock_values(task["clock"], now)["run_seconds"]
+                        budget["remaining"] = {"range": remaining, "anchor_seconds": anchor, "at": now}
+                        data["forecast"] = ({**remaining, **{k: anchor + remaining[k] for k in ("min_seconds", "max_seconds")}} if remaining else None)
+                activity = "waiting" if data["clarification"] else payload.get("activity")
+                if activity:
+                    budgets.transition(task, activity, now, reason)
+                if remaining or (raw and (not same or raw != (old or {}).get("budget", {}).get("initial_raw"))):
+                    task["clock"]["needs_refresh"] = False
+                if task["clock"]["mode"] != "running":
+                    task["clock"]["needs_refresh"] = True
+                if not expectation_clear(data["expectation"], data["clarification"]):
+                    data["forecast"] = None
+                    budgets.transition(task, "waiting", now, "Awaiting scope clarification")
+                task["last_record"] = signature
             task.update(data)
             task["revision"] = max(state.get("revision_counter", 0), old["revision"] if old else 0) + 1
             task["updated_at"] = now
@@ -351,6 +480,7 @@ class Store:
             state.update(task=task, updated_at=now, revision_counter=task["revision"],
                          activity_state="active" if task["turn_id"] else "unknown")
             self._write(state)
+            self._sync_learning(state)
             return state
 
     def finish(self, thread_id, payload):
@@ -369,14 +499,24 @@ class Store:
                 raise ConflictError("Task identity no longer matches the current task.")
             self._check_revision(payload, task)
             if task["status"] == "completed":
+                self._sync_learning(state)
                 return state
+            if task["status"] in budgets.TERMINAL:
+                raise ConflictError("Closed tasks are immutable; use a new task_id.")
             if not expectation_clear(task["expectation"], task["clarification"]):
                 raise BridgeError("Resolve expectations before completion.")
-            if any(step["status"] != "completed" for step in task["plan"]):
+            final_plan = task["plan"]
+            if "plan" in payload:
+                final_plan = validate_record({**task, "plan": payload["plan"], "reason": "Final milestones"})["plan"]
+                if [(s["id"], s["label"]) for s in final_plan] != [(s["id"], s["label"]) for s in task["plan"]]:
+                    raise BridgeError("Finish can update stage status, not remove or change the agreed plan.")
+            if any(step["status"] != "completed" for step in final_plan):
                 raise BridgeError("Complete the original plan steps before submitting completion evidence.")
             now = utc_now()
+            budgets.transition(task, "finished", now)
             task.update(status="completed", finished_at=now, updated_at=now,
-                        completion_evidence=evidence, revision=task["revision"] + 1)
+                        completion_evidence=evidence, revision=task["revision"] + 1, plan=final_plan,
+                        timing_confirmed=payload.get("timing_complete") is True)
             task["revisions"].append({"revision": task["revision"], "at": now,
                                       "reason": "Explicit completion evidence submitted",
                                       "forecast": copy.deepcopy(task["forecast"]),
@@ -385,6 +525,28 @@ class Store:
             state["revision_counter"] = task["revision"]
             state["activity_state"] = "completed"
             self._write(state)
+            self._sync_learning(state)
+            return state
+
+    def close(self, thread_id, payload):
+        if payload.get("status") not in {"cancelled", "failed"}:
+            raise BridgeError("close status must be cancelled or failed.")
+        reason = _text(payload.get("reason"), "reason")
+        with self._lock(thread_id):
+            state = self._read(thread_id)
+            task = state.get("task")
+            if not state["enabled"] or not task or task["task_id"] != payload.get("task_id"):
+                raise ConflictError("No matching enabled task to close.")
+            self._check_revision(payload, task)
+            if task["status"] in budgets.TERMINAL:
+                return state
+            now = utc_now()
+            budgets.transition(task, "finished", now, reason)
+            task.update(status=payload["status"], finished_at=now, updated_at=now, revision=task["revision"] + 1)
+            task["revisions"].append({"revision": task["revision"], "at": now, "reason": reason, "status": task["status"]})
+            state.update(updated_at=now, revision_counter=task["revision"], activity_state=task["status"])
+            self._write(state)
+            self._sync_learning(state)
             return state
 
     def note_event(self, thread_id, event, turn_id=None):
@@ -431,11 +593,16 @@ class Store:
                 return state
             now = utc_now()
             if name == "UserPromptSubmit":
+                if task and task.get("clock", {}).get("mode") == "running":
+                    budgets.transition(task, "unknown", now, "New turn requires an explicit activity update")
                 state["active_turn_id"] = turn_id
                 state["activity_state"] = "unknown"
-            bound_task = (task and task["status"] != "completed" and turn_id is not None
+                if isinstance(info.get("model"), str) and 0 < len(info["model"]) <= 128:
+                    state["observed_model"] = info["model"]
+            bound_task = (task and task["status"] not in budgets.TERMINAL and turn_id is not None
                           and task.get("turn_id") == turn_id and bound_turn == turn_id)
             if name == "Interrupt" and bound_task:
+                budgets.transition(task, "paused", now, "Host interruption")
                 task["status"] = "interrupted"
                 task["updated_at"] = now
                 task["revision"] += 1
@@ -445,6 +612,8 @@ class Store:
                 state["revision_counter"] = task["revision"]
                 state["activity_state"] = "interrupted"
             elif name == "Stop" and bound_task:
+                if task.get("clock", {}).get("mode") == "running":
+                    budgets.transition(task, "unknown", now, "Turn ended without a task completion record")
                 state["activity_state"] = "turn_stopped"
             if name in {"Stop", "Interrupt"} and turn_id is not None and bound_turn == turn_id:
                 # Later explicit edits cannot revive a turn whose terminal event arrived.
@@ -466,6 +635,9 @@ def build_view(state, now=None):
             "total_steps": 0, "forecast_stale": False,
             "updated_at": state.get("updated_at"), "status": "idle" if state.get("enabled") else "disabled"}
     view["activity_state"] = state.get("activity_state", "unknown")
+    view["learning_settings"] = {k: state.get("learning", {}).get(k, False if k == "enabled" else "thread") for k in ("enabled", "scope")}
+    if task and task.get("budget"):
+        view["learning_settings"]["applies_to_current_task"] = state.get("learning", {}).get("key") == task["budget"]["learning"].get("key") and bool(state.get("learning", {}).get("enabled"))
     if not task:
         return view
     # A disabled view is a receipt of the last record, not a live task timer.
@@ -485,4 +657,51 @@ def build_view(state, now=None):
                 total_steps=len(task["plan"]), forecast_stale=stale,
                 status=("disabled" if not view["enabled"] else
                         "forecast_stale" if stale and task["status"] == "running" else task["status"]))
+    if "clock" in task:
+        timestamp = task.get("finished_at") or frozen_at or (utc_now() if now is None else now)
+        if not isinstance(timestamp, str):
+            timestamp = _datetime(timestamp).isoformat()
+        view.update(budgets.project(task, timestamp, view["enabled"]))
+        # Storage keys and raw task identifiers do not belong in browser statistics.
+        for key in ("id", "key", "epoch", "cohort"):
+            task["budget"]["learning"].pop(key, None)
+    view["last_hook"] = state.get("events", [])[-1].get("at") if state.get("events") else None
     return view
+
+
+def briefing(state):
+    """Small presentation payload for normal commentary, never a completion receipt."""
+    task = state.get("task")
+    if not state["enabled"] or not task or task["status"] in budgets.TERMINAL:
+        return None
+    if task.get("clarification"):
+        return {"action": "ask", **task["clarification"]}
+    budget = task.get("budget", {})
+    estimate = task.get("forecast")
+    remaining = budget.get("remaining")
+    if remaining:
+        estimate = remaining["range"]
+    learning = budget.get("learning", {})
+    return {"action": "announce", "outcome": task["expectation"]["outcome"],
+            "scope": task["expectation"]["scope"], "depth": task["expectation"]["depth"],
+            "next_step": next((s["label"] for s in task["plan"] if s["status"] != "completed"), None),
+            "time_range": estimate, "time_kind": "remaining" if remaining else "total",
+            "estimate_timing": budget.get("estimate_timing", "unknown"),
+            "source": "calibrated" if learning.get("mode") == "applied" and estimate == budget.get("initial_display") else "original_plan",
+            "learning_reason": learning.get("reason"), "samples": learning.get("sample_count", 0)}
+
+
+def compact_view(state):
+    """Bounded acknowledgements; never serialize plans, evidence or revision history."""
+    task = state.get("task") or {}
+    forecast = task.get("forecast")
+    learning = task.get("budget", {}).get("learning", {})
+    result = {"enabled": state["enabled"], "revision": task.get("revision", 0),
+              "status": task.get("status", "idle"),
+              "activity": task.get("clock", {}).get("mode", state.get("activity_state", "unknown")),
+              "budget": [round(forecast[k], 2) for k in ("min_seconds", "max_seconds")] if forecast else None,
+              "learning": learning.get("mode", "off") if state["enabled"] and state.get("learning", {}).get("enabled") else "off",
+              "samples": learning.get("sample_count", 0)}
+    if state.get("learning_warning"):
+        result["warning"] = state["learning_warning"]
+    return result

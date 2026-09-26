@@ -68,10 +68,11 @@ class HookTests(unittest.TestCase):
         self.assertIn("normal intent", output["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(self.hook(payload).stdout, "")
 
-    def test_tool_matcher_task_requirement_and_plan_revision_dedupe(self):
+    def test_first_plan_without_record_is_not_skipped_and_retries_dedupe(self):
         self.store.activate("A")
-        self.assertEqual(self.hook({"hook_event_name": "PostToolUse", "thread_id": "A", "tool_name": "update_plan"}).stdout, "")
-        self.assertEqual(self.store.read("A")["events"], [])
+        initial = self.hook({"hook_event_name": "PostToolUse", "thread_id": "A", "tool_name": "update_plan"})
+        self.assertEqual(json.loads(initial.stdout)["hookSpecificOutput"]["hookEventName"], "PostToolUse")
+        self.assertIsNone(self.store.read("A")["task"])
         self.store.record("A", record_payload())
         payload = {"hook_event_name": "PostToolUse", "thread_id": "A", "tool_name": "exec_command"}
         self.assertEqual(self.hook(payload).stdout, "")

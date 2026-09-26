@@ -18,6 +18,7 @@ from package import build_demo
 SOURCE_FILES = (
     ".gitignore", "tools/public_repo.py", "tests/test_core.py", "tests/test_hooks.py",
     "tests/test_dashboard.py", "tests/test_distribution.py", "tests/test_public_repo.py", "tests/test_persistence.py",
+    "tests/test_budget.py", "tests/test_calibration.py", "tests/test_startup.py",
 )
 ROOT_FILES = (
     ".github/workflows/ci.yml", ".github/ISSUE_TEMPLATE/bug_report.yml",

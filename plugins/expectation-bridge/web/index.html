@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Expectation Bridge · Task progress</title>
+  <title>Expectation Bridge · Before you wait</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
   <script src="./demo.js" defer></script>
@@ -37,10 +37,14 @@
         </select>
         <p id="demo-explanation" class="demo-explanation" aria-live="polite"></p>
         <div class="demo-actions">
+          <button id="demo-start" type="button" data-zh="开始模拟执行">Start simulated work</button>
           <button id="demo-advance" type="button">Advance a stage</button>
           <button id="demo-overrun" type="button" data-zh="模拟超时">Simulate overrun</button>
           <button id="demo-revise" type="button" data-zh="更新估计">Revise estimate</button>
           <button id="demo-interrupt" type="button">Interrupt task</button>
+          <button id="demo-wait" type="button" data-zh="等待用户">Wait for user</button>
+          <button id="demo-learning" type="button" data-zh="体验历史校准">Try calibration</button>
+          <button id="demo-disconnect" type="button" data-zh="模拟断连">Simulate disconnect</button>
           <button id="demo-toggle" type="button">Turn off for this chat</button>
           <button id="demo-reset" type="button" data-zh="重置示例">Reset example</button>
         </div>
@@ -49,6 +53,7 @@
         <div class="eyebrow" data-zh="当前任务">CURRENT TASK</div>
         <div class="title-row"><h1 id="task-title">Connecting to your task</h1><span id="status-badge" class="status-badge" data-status="loading"><span class="status-dot"></span><span id="status-text">Connecting</span></span></div>
         <p class="lead" id="task-outcome">Reading this chat's expectations, original plan, and latest progress.</p>
+        <p class="current-stage" id="current-stage"></p>
       </section>
 
       <section id="clarification-panel" class="clarification-panel" hidden aria-labelledby="clarification-title">
@@ -58,6 +63,22 @@
         <ul id="clarification-options" class="clarification-options"></ul>
         <p class="muted small" data-zh="请在原 Codex 对话中回答，面板会同步更新。">Reply in your Codex chat. This panel will update automatically.</p>
       </section>
+
+          <section class="panel time-panel upfront-budget" aria-labelledby="time-title">
+            <div class="section-heading"><h2 id="time-title" data-zh="时间预期">Time expectation</h2><span id="forecast-tag" class="subtle-tag">Rough range</span></div>
+            <div class="total-time"><div class="metric-label" data-zh="本次交付预算 · 从计划登记起">Delivery budget · since plan record</div><div id="total-time" class="metric-large">—</div><p id="forecast-basis" class="metric-description">An estimate needs a basis.</p></div>
+            <div id="budget-timeline" class="budget-timeline" role="img" aria-label="Budget timeline" hidden>
+              <div class="timeline-caption"><span data-zh="时间消耗">Time elapsed</span><span data-zh="预计完成区间">Estimated finish range</span></div>
+              <div class="timeline-track"><div id="timeline-spent" class="timeline-spent"></div><div id="timeline-band" class="timeline-band"></div><div id="timeline-marker" class="timeline-marker"></div></div>
+              <div class="timeline-scale"><span>0</span><span id="timeline-range"></span><span id="timeline-end"></span></div>
+              <p class="footnote" data-zh="时间轴表示预算消耗，不代表完成百分比。">Time used is not a completion percentage.</p>
+            </div>
+            <div class="time-divider"></div>
+            <div class="time-pair"><div><div class="metric-label" data-zh="已记录时间">Elapsed</div><div class="metric-value" id="elapsed-time">—</div></div><div><div class="metric-label" data-zh="预计还需">Estimated remaining</div><div class="metric-value remaining" id="remaining-time">—</div></div></div>
+            <div id="time-note" class="time-note">Estimates change when the actual plan changes.</div>
+            <p id="paused-time" class="pause-note"></p>
+            <p id="timing-basis" class="timing-basis">Includes waiting; excludes time before the first record.</p>
+          </section>
 
       <div class="content-grid">
         <div class="primary-column">
@@ -81,13 +102,13 @@
         </div>
 
         <aside class="secondary-column" aria-labelledby="time-title">
-          <section class="panel time-panel" aria-labelledby="time-title">
-            <div class="section-heading"><h2 id="time-title" data-zh="时间预期">Time expectation</h2><span id="forecast-tag" class="subtle-tag">Rough range</span></div>
-            <div class="total-time"><div class="metric-label" data-zh="预计总时长 · 从首次登记起">Estimated total · since first record</div><div id="total-time" class="metric-large">—</div><p id="forecast-basis" class="metric-description">An estimate needs a basis.</p></div>
-            <div class="time-divider"></div>
-            <div class="time-pair"><div><div class="metric-label" data-zh="已记录时间">Elapsed</div><div class="metric-value" id="elapsed-time">—</div></div><div><div class="metric-label" data-zh="预计还需">Estimated remaining</div><div class="metric-value remaining" id="remaining-time">—</div></div></div>
-            <div id="time-note" class="time-note">Estimates change when the actual plan changes.</div>
-            <p class="timing-basis" data-zh="首次登记前的耗时未计入；计时包含等待。">Includes waiting; excludes time before the first record.</p>
+
+
+          <section class="panel learning-panel" aria-labelledby="learning-title">
+            <div class="section-heading"><h2 id="learning-title" data-zh="本地预算学习">Local budget learning</h2><span id="learning-status" class="subtle-tag"></span></div>
+            <p id="learning-description" class="metric-description"></p>
+            <div id="learning-counts" class="learning-counts"></div>
+            <details class="evidence-details"><summary data-zh="估计依据与效果">Estimate basis and results</summary><p id="learning-detail" class="small"></p><p id="learning-metrics" class="small"></p><p id="learning-exclusions" class="small"></p></details>
           </section>
 
           <section class="panel revision-panel" aria-labelledby="revision-title">
@@ -97,7 +118,7 @@
             <details id="revision-history-details" class="evidence-details" hidden><summary data-zh="修订记录">Revision history</summary><ol id="revision-history" class="revision-history"></ol></details>
           </section>
 
-          <div class="export-row"><button id="export-button" class="export-button" type="button" disabled><span aria-hidden="true">↓</span> <span data-zh="导出当前回执">Export task receipt</span></button><span class="export-caption" data-zh="Markdown · 保存到本机">Markdown · saved to your device</span></div>
+          <details class="export-row"><summary data-zh="保存记录（可选）">Save a record (optional)</summary><button id="export-button" class="export-button" type="button" disabled><span aria-hidden="true">↓</span> <span data-zh="导出当前记录">Export current record</span></button></details>
         </aside>
       </div>
 

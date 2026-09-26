@@ -1,69 +1,78 @@
-# 控制器命令
+# Normal commands
 
-Python 3.10+，仅标准库。`<plugin-root>` 是 SKILL.md 所在技能目录的上两级目录，运行时使用其绝对路径。
+Python 3.10+, standard library only. `<root>` is the absolute plugin directory, two levels above this skill. Commands use the actual independent CODEX_THREAD_ID automatically.
 
 ```text
-python "<plugin-root>/scripts/expectation.py" activate
-python "<plugin-root>/scripts/expectation.py" status
-python "<plugin-root>/scripts/expectation.py" record --input "<temporary-json-file>"
-python "<plugin-root>/scripts/expectation.py" finish --input "<temporary-json-file>"
-python "<plugin-root>/scripts/expectation.py" off
-python "<plugin-root>/scripts/expectation.py" panel
-python "<plugin-root>/scripts/expectation.py" doctor
+python "<root>/scripts/expectation.py" activate
+python "<root>/scripts/expectation.py" off
+python "<root>/scripts/expectation.py" --compact status
+python "<root>/scripts/expectation.py" --brief record --input <initial-plan-json>
+python "<root>/scripts/expectation.py" --compact record --input <update-json>
+python "<root>/scripts/expectation.py" --compact finish --input <json-file>
+python "<root>/scripts/expectation.py" panel
 ```
 
-`doctor` 的 `automatic_hooks.status: not_checked` 表示没有读取宿主信任状态；有 `CODEX_THREAD_ID` 只证明本次命令收到该变量，不证明自动 hook 的身份传递。若显式调用正常而自动记录没有变化，在同一 Codex CLI profile 的 `/hooks` 审阅四条预期桥 hook。安装和 enabled 不等于 trusted。缺少真实独立任务身份时保持显式调用，不能用 session_id 代替；不要绕过宿主信任审阅。
+Compact replies contain revision, status, budget seconds and learning state without history. Omit --compact for requested details or conflict reconciliation. --input - accepts stdin; otherwise write UTF-8 JSON in an allowed temporary directory. Never interpolate user text into shell code.
 
-参数 `--data-dir PATH` 与 `--thread ID` 位于子命令之前。实际对话由 `CODEX_THREAD_ID` 自动识别；`CODEX_SESSION_ID`、目录和父任务 ID 不能替代。`--thread` 仅用于独立演示或测试。
+## Initial plan and budget
 
-控制命令返回实际数据目录；诊断时可运行 `doctor`。0.3.1 默认 `~/.expectation-bridge`（Windows 为 `%USERPROFILE%\.expectation-bridge`），独立于临时目录、插件缓存与 Codex profile。`EXPECTATION_BRIDGE_DATA` 可指定持久目录的绝对路径；若用 `--data-dir` 覆盖，CLI、面板与 hooks 必须指向同一目录。插件不修改全局环境。
-
-旧临时记录可用 `migrate --from <旧数据目录>` 预览，已有升级／恢复请求授权复制时加 `--apply` 执行。迁移无需对话 ID，不删除源文件、不覆盖目标已有的不同记录；逐项冲突或无效记录返回退出码 2，已复制项重试不会重复覆盖。迁移前暂停旧插件写入。旧回合活动绑定会清除，其余预期、版本、历史、完成证据和启用开关保留。`status` 的 `storage.legacy_records_available` 为真时，应说明可迁移旧记录，不能把新位置的空状态误报为旧记录不存在。已经清理的临时文件无法恢复。
-
-## 输入 JSON
-
-在允许的临时目录写 UTF-8 JSON 后传入文件路径，不将用户文本拼进 shell 命令。
+Use the existing plan before substantive work. `--brief` combines the record with a small presentation payload; no second estimator call. Tell the user its delivery, returned time range and basis in normal commentary before proceeding. For `action: ask`, use the normal question tool; recording a question does not ask it. These numbers are examples, not a default budget.
 
 ```json
 {
-  "task_id": "login-fix",
-  "title": "修复登录故障",
+  "task_id": "login-fix", "title": "修复登录故障",
+  "estimate_timing": "before_work",
   "expectation": {
-    "outcome": "恢复登录",
-    "scope": "当前登录故障",
-    "depth": "修复并完成相关验证",
-    "evidence": ["用户明确要求修复当前登录故障并完成相关验证"],
-    "unresolved": []
+    "outcome": "恢复登录", "scope": "当前登录故障", "depth": "修复并验证",
+    "evidence": ["用户明确要求修复登录并验证流程"], "unresolved": []
   },
   "clarification": null,
   "plan": [
-    {"id": "locate", "label": "定位", "status": "completed"},
     {"id": "fix", "label": "修复", "status": "in_progress"},
     {"id": "verify", "label": "验证", "status": "pending"}
   ],
-  "forecast": {"min_seconds": 480, "max_seconds": 900, "basis": "原计划涉及局部修复与相关验证，定位已完成"},
-  "reason": "首次粗估"
+  "budget": {"min_seconds": 480, "max_seconds": 900, "basis": "原计划包括局部修复及相关验证"},
+  "budget_context": {"category": "bugfix", "model": "unknown", "verification": "focused"},
+  "reason": "首次计划预算"
 }
 ```
 
-示例数字不是通用估时。`forecast` 是从该任务首次 `record` 起算的总经过时间区间；同一任务重估保留起点，首次记录前的规划不计入，之后等待计入。没有依据时设为 `null`。
+Budget starts at the first record and covers subsequent delivery; known pauses are excluded. Earlier planning is not measured. Category: bugfix, feature, documentation, research or other. Verification: none, focused, broad or unknown. Use a runtime-provided model identifier only, otherwise unknown. Verified hook metadata may fill this automatically. Do not inspect private settings or make model calls to get it.
 
-- **预期不明确：** 不知道的字段留空，`unresolved` 写关键歧义，`clarification` 为 `{"question":"一个范围或深度问题","options":["具体交付 A","具体交付 B"]}`，`forecast: null`。当前协议要求两个不同选项，仅用于交付取舍；事实定位问题沿用原生问答。控制器验证结构，agent 判断语义。
-- **更新：** 未完成任务沿用 `task_id`，完整提交当前原计划并带 `expected_revision`，值取最近 `status` 或写入结果的 `task.revision`。已有任务缺少版本号也会被拒绝。冲突时读回当前记录并对照用户最新需求再决定，不原样重试旧计划。计时自行刷新，无需为此重复写入。
-- **范围变化：** 用户确认缩小最终交付时更新 scope、depth 和计划；`reason` 说明移出的步骤，不把取消项写成 completed。旧修订保留原范围。
-- **后续任务：** 已完成记录不改写；复查或补漏使用新 `task_id`，在 `reason` 关联旧任务。未完成任务的一次追问或补充不更换 ID。
-- **完成：** 先在 `record` 中更新实际完成的步骤，再提交 `finish` 输入：`{"task_id":"login-fix","expected_revision":2,"evidence":["相关回归测试通过"]}`。修订号取实际最新值。当前有效计划须全部完成；无分步计划的简单任务允许 `plan: []`。
+Unknown estimate: budget null. Unclear deliverable: leave unknown expectation fields empty, list the material choice in unresolved, set clarification to `{"question":"One deliverable question","options":["Concrete outcome A","Concrete outcome B"]}` and budget null. These two options describe delivery choices, not technical facts.
 
-## 本地面板
+`estimate_timing` describes when the first estimate was made: `before_work`, `after_work_started`, or `unknown` (default). It is an agent declaration, not independent proof of execution order. It is immutable for a task. Only `before_work` is eligible for calibration. If you began substantial work first, say so and use `after_work_started`; do not manufacture a start budget at completion. An unknown range must be explained to the user immediately, with the next useful investigation step.
 
-```text
-python "<plugin-root>/scripts/expectation.py" panel
+## Updates, waits and remaining time
+
+Retain task_id, submit the current plan/expectation and include expected_revision from the last result. Re-send the original uncalibrated budget for an ordinary milestone. Identical content is a no-op. Keep original context metadata; do not change initial model/category mid-task. If metadata was omitted, keep omitting it.
+
+Record waiting with activity waiting and a reason explaining the needed user action; manual pause uses activity paused. Resume with activity running and a new remaining range (or null), keeping the original budget. Remaining is anchored to this update, never interpreted as an initial total. Merge these fields into the current full record:
+
+```json
+{"remaining":{"min_seconds":120,"max_seconds":300,"basis":"只剩相关验证与交付"},"activity":"running"}
 ```
 
-用宿主后台/终端能力运行长驻进程，打开它返回的 URL。Windows 用 `Start-Process` 时带 `-WindowStyle Hidden`。面板浮窗由用户点击触发，浏览器支持时使用画中画，否则独立窗口。关闭服务不停止 Codex 任务。
+Refresh only on meaningful changes. Keep approved scope changes explicit; the initial sample then becomes unsuitable for same-scope calibration. An initial unknown budget stays unknown in accuracy statistics even if a later estimate becomes possible.
 
-`panel` 复用控制命令的数据目录和已核实的 CODEX_THREAD_ID，不需要再次手工抄写。也支持统一前置参数 `--data-dir` 与 `--thread`（后者仅独立测试）；端口可用 `panel --port 0` 指定。服务只显示该对话，不会自动启用记录。URL fragment 的 token 是本机访问凭据，导出不含 token。
+## Completion and cancellation
 
-## Hooks 能力边界
+One finish call can mark the existing stages complete and submit evidence:
 
-hooks 缺少独立身份或未激活时零输出、失败放行；宿主是否透传身份、是否信任 hooks 需真实安装验证，手动脚本测试不代表宿主端到端通过。
+```json
+{
+  "task_id":"login-fix", "expected_revision":1,
+  "plan":[{"id":"fix","label":"修复","status":"completed"},{"id":"verify","label":"验证","status":"completed"}],
+  "evidence":["相关回归测试通过"], "timing_complete":true
+}
+```
+
+Use timing_complete true only when the interval was observed and pauses recorded; omit otherwise. It cannot override known gaps. Finish cannot remove stages or change labels. Scope changes go through record first. Follow-ups after completion use a new task_id.
+
+For genuine cancellation/failure: `--compact close --input <json-file>` with task_id, expected_revision, status (cancelled or failed) and reason. An ordinary turn ending is neither.
+
+## Panel
+
+Run panel with the host's background/terminal facility and open the returned localhost URL. Windows Start-Process uses -WindowStyle Hidden. The panel is read-only, bound to this conversation and does not enable recording. Its URL fragment token is a local access credential; do not share it. Floating mode is user-triggered and falls back to a browser window.
+
+--data-dir is an optional absolute prefix override shared by CLI, hooks and panel. --thread is for synthetic tests only. Persistence and upgrade details: [maintenance.md](maintenance.md).

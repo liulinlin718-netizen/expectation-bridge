@@ -105,7 +105,7 @@ class PersistenceTests(unittest.TestCase):
         self.old.activate("T")
         source = self.old._path("T")
         good = source.read_text(encoding="utf-8")
-        variants = [good.replace('"schema_version": 1', '"schema_version": 999'),
+        variants = [good.replace(f'"schema_version": {json.loads(good)["schema_version"]}', '"schema_version": 999'),
                     good.replace('"enabled": true', '"enabled": true, "enabled": false'),
                     good.replace('"thread_id": "T"', '"thread_id": "different"'), "{broken"]
         for value in variants:

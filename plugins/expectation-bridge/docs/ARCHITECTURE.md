@@ -22,11 +22,19 @@ flowchart LR
 | `skills/expectation-bridge/` | Scope/depth interpretation and user interaction using the existing model; examples read only when useful |
 | `scripts/expectation.py` | CLI, explicit activation and non-blocking hook handling |
 | `scripts/bridge_core.py` | Record validation, revisions, file locks and status projection |
+| `scripts/budget.py` | Observed execution/pause clocks and budget projections; no task planning |
+| `scripts/calibration.py` | Bounded SQLite statistics, prospective comparisons and optional correction of initial estimates |
 | `scripts/dashboard.py` | Loopback-only authenticated reads for one fixed conversation |
 | `web/` | Shared live/demo renderer, bilingual chrome and browser floating view |
 | `tools/` | Allowlisted release packaging and developer installation/export helpers |
 
 ## Record semantics
+
+New tasks use `budget` from the Agent's original planning pass. `remaining` is anchored to an explicit later update. Known waits/pauses are excluded from execution time; unknown intervals disqualify learning. Legacy `forecast` tasks retain their old wall-clock semantics. Initial raw and displayed budgets are immutable evidence for comparison.
+
+Learning is off by default and scoped explicitly. A record computes a candidate using earlier completed tasks; its outcome becomes available only after finish. Per-task JSON is authoritative, SQLite statistics are a recoverable projection. Statistical errors fall back to raw estimates and do not undo task completion. Clearing advances the scope's generation so late writes cannot restore deleted samples.
+
+Normal Skill commands use compact responses. Identical modern records do not append revisions, and finish can update the existing stage statuses atomically with evidence. The browser refreshes its clock without model work.
 
 An expectation has `outcome`, `scope`, `depth`, supporting `evidence` and any `unresolved` choice. An unclear expectation requires a focused question with concrete alternatives. This is structural validation; the model judges meaning.
 

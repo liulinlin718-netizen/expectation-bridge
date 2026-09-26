@@ -1,5 +1,13 @@
 # Release checks
 
+## 0.5.0 — pre-work alignment and local learning
+
+Windows/Python 3.14.3: 118 standard-library tests passed in 24.533 seconds. Official plugin and skill validators passed. Chromium checks passed six interaction groups with zero page errors, including pre-work display, pre-work calibration, clarification, unknown timing, waiting/overrun/completion and English/Chinese/mobile presentation. Screenshots were inspected.
+
+Independent forward checks used isolated synthetic conversation identities and real local task files. A small directory-statistics CLI was announced at 3–5 minutes before implementation and passed four tests; an ambiguous follow-up stopped at its first scope question without modifying the tool or inventing an answer. These checks establish the explicitly invoked skill path, not automatic host-hook delivery. See [the startup contract](STARTUP.md) for learning eligibility and evidence boundaries.
+
+The release is exported through an explicit file allowlist; developer fixtures, local histories, credentials and validation traces are excluded. Check the hosted CI run for the exact release commit for Windows/Linux and Python 3.10/3.14 results.
+
 ## 0.3.1 public preview — 2026-09-18
 
 This release promotes the accepted 0.3.1-dev runtime to version 0.3.1 and updates the public installation and upgrade documentation. Historical candidate checks below retain their original version and publication status; they are not claims about automatic host execution.

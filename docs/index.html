@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Expectation Bridge · Task progress</title>
+  <title>Expectation Bridge · Before you wait</title>
   <link rel="icon" href="data:,">
   <style>@charset "UTF-8";
+.current-stage{color:var(--accent);font-size:12px;margin:-16px 0 26px}.time-panel{border-color:#3b574b!important;background:linear-gradient(145deg,#203a2c55,transparent 80%),var(--panel)!important}.budget-timeline{margin:25px 0 6px}.timeline-caption,.timeline-scale{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:var(--muted)}.timeline-track{position:relative;height:13px;border-radius:7px;background:#25343b;margin:14px 0 12px}.timeline-band{position:absolute;top:-4px;height:21px;border:1px solid #8dd6b3;background:#548c6966;border-radius:5px}.timeline-spent{height:13px;border-radius:7px;background:#a7e5c733}.timeline-marker{position:absolute;top:-5px;width:3px;height:23px;background:#e4f6ed;box-shadow:0 0 0 3px #0c1116;transform:translateX(-50%);border-radius:2px}.timeline-scale span:nth-child(2){color:var(--accent)}.budget-timeline .footnote{border:0;margin:10px 0;padding:0}.budget-timeline[data-status=stale] .timeline-marker{background:var(--amber)}.pause-note{font-size:11px;color:var(--amber);margin:12px 0 0}.learning-counts{font-size:11px;color:var(--muted);margin-top:14px}.learning-panel .section-heading{margin-bottom:12px}.learning-panel .small{overflow-wrap:anywhere;line-height:1.8}.status-badge[data-status=waiting],.status-badge[data-status=paused],.status-badge[data-status=unknown],.status-badge[data-status=disconnected]{background:var(--amber-bg);color:var(--amber);border-color:#5a4b30}body.compact .budget-timeline,body.compact .pause-note{grid-column:1/-1}body.compact .learning-panel{display:none}body.compact .current-stage{margin:0 0 15px}@media(max-width:800px){.secondary-column{order:-1}}@media(max-width:510px){.timeline-scale{font-size:9px}.current-stage{margin-top:-15px}}
 .demo-panel{padding:22px 25px;margin:0 0 32px;border:1px solid #435b50;border-radius:17px;background:#14251e}.demo-panel .section-heading{margin-bottom:10px}.demo-panel p{font-size:12px;color:#aec2b6;margin:8px 0 15px}.demo-panel label{display:block;font-size:11px;color:#9aabb8;margin-bottom:7px}.demo-panel select{width:100%;font:inherit;padding:11px 12px;color:#e9eff3;border:1px solid #3b5647;border-radius:8px;background:#0f1c16}.demo-panel .demo-explanation{color:#d0e7d8;line-height:1.8;margin:14px 0}.demo-actions{display:flex;flex-wrap:wrap;gap:8px}.demo-actions button,.demo .clarification-options button{font:inherit;font-size:12px;color:#c6e5d4;background:#213b2c;border:1px solid #415f4c;border-radius:7px;padding:7px 11px}.demo-actions button:hover:not(:disabled),.demo .clarification-options button:hover{background:#30513d}.demo-actions button:disabled{opacity:.4}.demo .clarification-options li{border:0;padding:0;background:none}@media(max-width:510px){.demo-panel{padding:17px}.demo-panel select{font-size:12px}.demo-actions button{flex:1 1 42%}}
 :root{color-scheme:dark;--bg:#0c1116;--panel:#141c23;--line:#26333e;--muted:#9aabb8;--faint:#718391;--text:#e9eff3;--accent:#a7e5c7;--accent-bg:#1c3830;--amber:#e8c78a;--amber-bg:#362d20;--radius:17px;font-family:Inter,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-synthesis:none}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 86% 0%,#18312955 0,transparent 45%),var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}button,a{-webkit-tap-highlight-color:transparent}button{font:inherit}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:5px}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}.shell{max-width:1136px;margin:0 auto;padding:0 40px}.topbar{height:99px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:18px}.brand{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;font-size:19px;font-weight:650;letter-spacing:1.2px}.brand small{display:block;color:var(--faint);font-size:8px;line-height:1.7;letter-spacing:1.75px;font-weight:500}.brand-mark{display:flex;align-items:center;gap:4px;width:34px;height:36px}.brand-mark i{display:block;width:6px;height:16px;border-radius:2px;background:var(--accent);transform:skewY(-19deg)}.brand-mark i:nth-child(2){height:29px}.brand-mark i:nth-child(3){height:22px;opacity:.6}.toolbar{display:flex;align-items:center;gap:9px}.local-label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px;margin-right:12px}.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent)}.icon-button{border:1px solid var(--line);border-radius:8px;background:#182128;color:#b9c7d0;padding:7px 11px;font-size:12px;white-space:nowrap}.icon-button:hover,.icon-button[aria-pressed=true]{background:#25352f;color:var(--accent);border-color:#416453}main{padding:39px 0 20px}.eyebrow{font-size:10px;letter-spacing:1.8px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:11px}.heading-divider{height:10px;width:1px;background:#435360}.title-row{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-top:9px}h1{font-size:31px;letter-spacing:-.6px;line-height:1.4;font-weight:630;margin:0;overflow-wrap:anywhere}.status-badge{display:inline-flex;align-items:center;gap:7px;border:1px solid #344950;background:#1a2b2c;color:#bdd9d1;font-size:11px;white-space:nowrap;padding:5px 10px;border-radius:20px;flex-shrink:0}.status-dot{height:6px;width:6px;border-radius:50%;background:currentColor}.status-badge[data-status=running] .status-dot{box-shadow:0 0 0 3px #a7e5c71c}.status-badge[data-status=completed]{background:var(--accent-bg);color:var(--accent);border-color:#365b49}.status-badge[data-status=needs_clarification],.status-badge[data-status=stale],.status-badge[data-status=interrupted]{color:var(--amber);background:var(--amber-bg);border-color:#5a4b30}.status-badge[data-status=disabled],.status-badge[data-status=empty],.status-badge[data-status=loading]{color:#acbac5;background:#1e2730;border-color:#35424d}.lead{color:#aabac6;max-width:810px;font-size:14px;margin:13px 0 30px;overflow-wrap:anywhere}.content-grid{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(285px,1fr);gap:21px}.primary-column,.secondary-column{display:flex;flex-direction:column;gap:20px;min-width:0}.panel{border:1px solid var(--line);border-radius:var(--radius);padding:23px 25px;background:linear-gradient(130deg,#18212966,transparent 80%),var(--panel)}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:21px}h2{font-size:14px;line-height:1.5;font-weight:600;letter-spacing:.3px;margin:0}.section-label{color:var(--faint);font-size:10px;white-space:nowrap}.scope-grid{margin:0;display:grid;gap:19px}.scope-grid dt{color:var(--muted);font-size:11px;margin-bottom:6px}.scope-grid dd{margin:0;font-size:14px;color:#dce5eb;overflow-wrap:anywhere}.evidence-details{border-top:1px solid var(--line);padding-top:14px;margin-top:20px;color:var(--muted);font-size:11px}.evidence-details summary{cursor:pointer;user-select:none;list-style-position:inside}.evidence-details summary:hover{color:var(--text)}.text-list{margin:12px 0 0;padding-left:18px;font-size:12px;color:#aabdc9;overflow-wrap:anywhere}.text-list li+li{margin-top:7px}.plan-list{list-style:none;margin:0;padding:0}.plan-step{display:grid;grid-template-columns:29px minmax(0,1fr) auto;align-items:center;gap:13px;position:relative;padding:0 0 23px}.plan-step:not(:last-child)::after{content:"";position:absolute;left:13px;top:29px;bottom:5px;width:1px;background:#31404b}.plan-step:last-child{padding-bottom:0}.step-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;border:1px solid #3a4853;color:#8b9daa;font-size:11px;font-weight:600;background:#18222b}.step-label{font-size:13px;color:#a7b6c1;overflow-wrap:anywhere}.step-state{font-size:10px;color:var(--faint);white-space:nowrap}.plan-step[data-status=completed] .step-icon{color:var(--accent);background:#20392f;border-color:#345847}.plan-step[data-status=completed] .step-label{color:#d6e4df}.plan-step[data-status=in_progress] .step-icon{background:var(--accent);border-color:var(--accent);color:#18382b;box-shadow:0 0 0 4px #a7e5c70b}.plan-step[data-status=in_progress] .step-label{color:#eff8f2;font-weight:600}.plan-step[data-status=in_progress] .step-state{color:var(--accent)}.footnote{font-size:10px;color:var(--faint);margin:23px 0 0;border-top:1px solid var(--line);padding-top:15px}.empty-copy{color:var(--muted);font-size:12px;margin:0 0 8px}.subtle-tag{font-size:9px;padding:3px 7px;border:1px solid #35463d;border-radius:4px;color:#a7c3b5;background:#20302a}.metric-label{color:var(--muted);font-size:11px}.metric-large{font-size:31px;letter-spacing:-.8px;line-height:1.4;font-variant-numeric:tabular-nums;font-weight:500;color:#e4f2eb;margin:8px 0 5px}.metric-large.small-value{font-size:24px}.metric-description{color:var(--faint);font-size:11px;margin:5px 0 0;overflow-wrap:anywhere}.time-divider{height:1px;background:var(--line);margin:24px 0 21px}.time-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}.metric-value{font-size:21px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.6px;margin-top:7px}.metric-value.remaining{color:var(--accent);font-size:18px;line-height:1.9}.time-note{font-size:10px;color:var(--faint);margin-top:21px;padding-top:13px;border-top:1px solid var(--line)}.revision-reason{font-size:12px;color:#bdcbd5;line-height:1.85;margin:0;overflow-wrap:anywhere}.initial-forecast{font-size:10px;color:var(--faint);margin:12px 0 0}.revision-history{padding-left:17px;font-size:11px;margin-bottom:0}.revision-history li{margin-top:9px;overflow-wrap:anywhere}.revision-history time{display:block;color:var(--faint);font-size:10px}.revision-panel .section-heading{margin-bottom:14px}.export-row{display:flex;align-items:center;flex-direction:column;gap:7px}.export-button{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;background:transparent;border:1px solid #34424e;border-radius:10px;color:#becdd7;font-size:12px;padding:10px 16px}.export-button:hover:not(:disabled){background:#1e2c31;border-color:#587566;color:#ddf4e7}.export-caption{color:var(--faint);font-size:9px}.footer{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:10px;color:var(--faint);margin:30px 0 0;padding-top:18px;border-top:1px solid var(--line)}.connection-state{display:flex;align-items:center;gap:7px}.notice{padding:12px 15px;font-size:12px;background:#362d20;border:1px solid #605038;border-radius:9px;color:var(--amber);margin-top:18px;overflow-wrap:anywhere}.clarification-panel{background:#26271d;border:1px solid #514b30;border-radius:var(--radius);padding:23px 25px;margin-bottom:21px}.panel-eyebrow{font-size:10px;letter-spacing:1px;color:var(--amber);margin-bottom:8px}.clarification-panel p{font-size:13px;color:#d0c7a9;margin:12px 0}.clarification-options{list-style:none;display:flex;flex-wrap:wrap;gap:9px;padding:0;margin:15px 0}.clarification-options li{border:1px solid #58543b;border-radius:7px;color:#e3d8b8;background:#333124;padding:7px 11px;font-size:12px;overflow-wrap:anywhere}.muted{color:var(--muted)!important}.small{font-size:11px!important}.completion-panel{border-color:#355242}.completion-check{color:var(--accent);font-size:18px}.completion-panel .text-list{margin-top:0}.toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);padding:11px 18px;border-radius:9px;background:#d3e9df;color:#183127;font-size:12px;box-shadow:0 6px 30px #0006;z-index:10;max-width:calc(100vw - 30px)}
@@ -17,6 +18,8 @@ body.compact .shell{max-width:740px;padding:0 24px}body.compact .topbar{height:7
 @media(prefers-reduced-motion:no-preference){button{transition:background .15s,border-color .15s,color .15s}}
 .brand{letter-spacing:.2px}.brand small{letter-spacing:1.1px}.title-row h1{min-width:0}.metric-value{overflow-wrap:anywhere}.subtle-tag{white-space:nowrap}.section-heading h2{min-width:0}
 @media(max-width:510px){.topbar,body.compact .topbar{height:auto;min-height:71px;flex-wrap:wrap;padding:15px 0;gap:12px}.toolbar{width:100%;justify-content:flex-end}.title-row{flex-wrap:wrap}.status-badge{margin-top:0}.section-heading{gap:10px}.section-label{white-space:normal;text-align:right}}
+
+.upfront-budget{margin-bottom:24px}.upfront-budget .total-time{max-width:700px}.upfront-budget .time-pair{max-width:640px}.export-row summary{cursor:pointer;color:var(--muted);font-size:12px}.status-badge[data-status=ready]{color:var(--accent)}
 </style>
   
   
@@ -48,10 +51,14 @@ body.compact .shell{max-width:740px;padding:0 24px}body.compact .topbar{height:7
         </select>
         <p id="demo-explanation" class="demo-explanation" aria-live="polite"></p>
         <div class="demo-actions">
+          <button id="demo-start" type="button" data-zh="开始模拟执行">Start simulated work</button>
           <button id="demo-advance" type="button">Advance a stage</button>
           <button id="demo-overrun" type="button" data-zh="模拟超时">Simulate overrun</button>
           <button id="demo-revise" type="button" data-zh="更新估计">Revise estimate</button>
           <button id="demo-interrupt" type="button">Interrupt task</button>
+          <button id="demo-wait" type="button" data-zh="等待用户">Wait for user</button>
+          <button id="demo-learning" type="button" data-zh="体验历史校准">Try calibration</button>
+          <button id="demo-disconnect" type="button" data-zh="模拟断连">Simulate disconnect</button>
           <button id="demo-toggle" type="button">Turn off for this chat</button>
           <button id="demo-reset" type="button" data-zh="重置示例">Reset example</button>
         </div>
@@ -60,6 +67,7 @@ body.compact .shell{max-width:740px;padding:0 24px}body.compact .topbar{height:7
         <div class="eyebrow" data-zh="当前任务">CURRENT TASK</div>
         <div class="title-row"><h1 id="task-title">Connecting to your task</h1><span id="status-badge" class="status-badge" data-status="loading"><span class="status-dot"></span><span id="status-text">Connecting</span></span></div>
         <p class="lead" id="task-outcome">Reading this chat's expectations, original plan, and latest progress.</p>
+        <p class="current-stage" id="current-stage"></p>
       </section>
 
       <section id="clarification-panel" class="clarification-panel" hidden aria-labelledby="clarification-title">
@@ -69,6 +77,22 @@ body.compact .shell{max-width:740px;padding:0 24px}body.compact .topbar{height:7
         <ul id="clarification-options" class="clarification-options"></ul>
         <p class="muted small" data-zh="请在原 Codex 对话中回答，面板会同步更新。">Reply in your Codex chat. This panel will update automatically.</p>
       </section>
+
+          <section class="panel time-panel upfront-budget" aria-labelledby="time-title">
+            <div class="section-heading"><h2 id="time-title" data-zh="时间预期">Time expectation</h2><span id="forecast-tag" class="subtle-tag">Rough range</span></div>
+            <div class="total-time"><div class="metric-label" data-zh="本次交付预算 · 从计划登记起">Delivery budget · since plan record</div><div id="total-time" class="metric-large">—</div><p id="forecast-basis" class="metric-description">An estimate needs a basis.</p></div>
+            <div id="budget-timeline" class="budget-timeline" role="img" aria-label="Budget timeline" hidden>
+              <div class="timeline-caption"><span data-zh="时间消耗">Time elapsed</span><span data-zh="预计完成区间">Estimated finish range</span></div>
+              <div class="timeline-track"><div id="timeline-spent" class="timeline-spent"></div><div id="timeline-band" class="timeline-band"></div><div id="timeline-marker" class="timeline-marker"></div></div>
+              <div class="timeline-scale"><span>0</span><span id="timeline-range"></span><span id="timeline-end"></span></div>
+              <p class="footnote" data-zh="时间轴表示预算消耗，不代表完成百分比。">Time used is not a completion percentage.</p>
+            </div>
+            <div class="time-divider"></div>
+            <div class="time-pair"><div><div class="metric-label" data-zh="已记录时间">Elapsed</div><div class="metric-value" id="elapsed-time">—</div></div><div><div class="metric-label" data-zh="预计还需">Estimated remaining</div><div class="metric-value remaining" id="remaining-time">—</div></div></div>
+            <div id="time-note" class="time-note">Estimates change when the actual plan changes.</div>
+            <p id="paused-time" class="pause-note"></p>
+            <p id="timing-basis" class="timing-basis">Includes waiting; excludes time before the first record.</p>
+          </section>
 
       <div class="content-grid">
         <div class="primary-column">
@@ -92,13 +116,13 @@ body.compact .shell{max-width:740px;padding:0 24px}body.compact .topbar{height:7
         </div>
 
         <aside class="secondary-column" aria-labelledby="time-title">
-          <section class="panel time-panel" aria-labelledby="time-title">
-            <div class="section-heading"><h2 id="time-title" data-zh="时间预期">Time expectation</h2><span id="forecast-tag" class="subtle-tag">Rough range</span></div>
-            <div class="total-time"><div class="metric-label" data-zh="预计总时长 · 从首次登记起">Estimated total · since first record</div><div id="total-time" class="metric-large">—</div><p id="forecast-basis" class="metric-description">An estimate needs a basis.</p></div>
-            <div class="time-divider"></div>
-            <div class="time-pair"><div><div class="metric-label" data-zh="已记录时间">Elapsed</div><div class="metric-value" id="elapsed-time">—</div></div><div><div class="metric-label" data-zh="预计还需">Estimated remaining</div><div class="metric-value remaining" id="remaining-time">—</div></div></div>
-            <div id="time-note" class="time-note">Estimates change when the actual plan changes.</div>
-            <p class="timing-basis" data-zh="首次登记前的耗时未计入；计时包含等待。">Includes waiting; excludes time before the first record.</p>
+
+
+          <section class="panel learning-panel" aria-labelledby="learning-title">
+            <div class="section-heading"><h2 id="learning-title" data-zh="本地预算学习">Local budget learning</h2><span id="learning-status" class="subtle-tag"></span></div>
+            <p id="learning-description" class="metric-description"></p>
+            <div id="learning-counts" class="learning-counts"></div>
+            <details class="evidence-details"><summary data-zh="估计依据与效果">Estimate basis and results</summary><p id="learning-detail" class="small"></p><p id="learning-metrics" class="small"></p><p id="learning-exclusions" class="small"></p></details>
           </section>
 
           <section class="panel revision-panel" aria-labelledby="revision-title">
@@ -108,7 +132,7 @@ body.compact .shell{max-width:740px;padding:0 24px}body.compact .topbar{height:7
             <details id="revision-history-details" class="evidence-details" hidden><summary data-zh="修订记录">Revision history</summary><ol id="revision-history" class="revision-history"></ol></details>
           </section>
 
-          <div class="export-row"><button id="export-button" class="export-button" type="button" disabled><span aria-hidden="true">↓</span> <span data-zh="导出当前回执">Export task receipt</span></button><span class="export-caption" data-zh="Markdown · 保存到本机">Markdown · saved to your device</span></div>
+          <details class="export-row"><summary data-zh="保存记录（可选）">Save a record (optional)</summary><button id="export-button" class="export-button" type="button" disabled><span aria-hidden="true">↓</span> <span data-zh="导出当前记录">Export current record</span></button></details>
         </aside>
       </div>
 
@@ -162,33 +186,53 @@ window.ExpectationDemo = {
       return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, localize(item)]));
     };
     const now = () => new Date().toISOString();
-    const plan = (labels) => labels.map((label, i) => ({ id: String(i), label, status: i ? "pending" : "in_progress" }));
+    const plan = (labels) => labels.map((label, i) => ({ id: String(i), label, status: "pending" }));
     let view, scenario, explanation;
     let elapsed = 0;
+    let paused = 0;
+    let connected = true;
+    let learningStep = 0;
+    let started = false;
     let tick = Date.now();
     const explanations = {
-      clear: pair("Scope and completion criteria are clear. Proceed with a revisable estimate; no need to ask about depth again.", "范围和完成标准都明确，直接执行；时间是可修订的估计，无需再问一次做多深。"),
+      clear: pair("Before work: announce the delivery and 8–15 minute sample budget. No clarification is needed. Start the simulation to see execution follow the announcement.", "开工前先告知交付范围及演示预算 8–15 分钟。需求明确，无需再追问。点击开始，体验先告知、后执行。"),
       unclear: pair("“Good shape” has several possible finish lines. Ask one question that changes the work, then use the same plan.", "“弄好”有多种完成标准。先问一个影响工作量的问题，再沿用同一份计划。"),
       unknown: pair("The user's intent is clear, but timing is not. Investigate and show stages without asking the user to estimate the work.", "用户要什么已经明确，耗时还不可靠。继续调查并显示阶段，不把估时问题交给用户。"),
       preview: pair("Deliver a preview first while preserving the agreed scope. A preview does not mean the whole task is complete.", "先交可预览的结果，保留原交付范围。展示预览不等于整个任务完成。")
     };
 
     function syncTime() {
-      if (view.enabled && view.task.status !== "completed") elapsed += (Date.now() - tick) / 1000;
-      if (view.enabled) tick = Date.now();
+      const delta = (Date.now() - tick) / 1000;
+      if (started && view.enabled && connected && !view.task.finished_at) {
+        if (view.task.clock.mode === "running") elapsed += delta;
+        if (["waiting", "paused"].includes(view.task.clock.mode)) paused += delta;
+      }
+      tick = Date.now();
       view.elapsed_seconds = elapsed;
+      view.paused_seconds = paused;
+      view.clock_mode = view.task.clock.mode;
+      view.clock_running = view.enabled && connected && view.clock_mode === "running" && !view.task.finished_at;
+      view.needs_refresh = view.task.clock.needs_refresh;
     }
 
     function show() {
       syncTime();
+      view.before_work = !started && !view.task.clarification;
       const translated = localize(view);
       paint(translated);
+      if (!connected) window.dispatchEvent(new Event("bridge-demo-disconnect"));
       const task = translated.task;
-      const active = view.enabled && !["needs_clarification", "interrupted", "completed"].includes(task.status);
+      const active = started && connected && view.enabled && task.clock.mode === "running" && !["needs_clarification", "interrupted", "completed"].includes(task.status);
+      el("demo-start").hidden = started;
+      el("demo-start").disabled = !view.enabled || !connected || !!task.clarification;
       ["advance", "overrun", "revise"].forEach((name) => { el(`demo-${name}`).disabled = !active; });
       el("demo-overrun").disabled = !active || !task.forecast;
-      el("demo-interrupt").disabled = !view.enabled || ["completed", "needs_clarification"].includes(task.status);
+      el("demo-interrupt").disabled = !started || !view.enabled || ["completed", "needs_clarification"].includes(task.status);
       el("demo-interrupt").textContent = task.status === "interrupted" ? t("Resume task", "恢复任务") : t("Interrupt task", "中断任务");
+      el("demo-wait").disabled = !started || !view.enabled || !connected || ["completed", "needs_clarification", "interrupted"].includes(task.status);
+      el("demo-wait").textContent = task.clock.mode === "waiting" ? t("User replied", "用户已回复") : t("Wait for user", "等待用户");
+      el("demo-learning").disabled = started || !view.enabled || !connected || !task.budget.initial_raw;
+      el("demo-disconnect").textContent = connected ? t("Simulate disconnect", "模拟断连") : t("Reconnect", "恢复连接");
       el("demo-toggle").textContent = view.enabled ? t("Turn off for this chat", "停用本对话") : t("Turn on for this chat", "启用本对话");
       const finalStep = task.plan.filter((step) => step.status !== "completed").length === 1;
       el("demo-advance").textContent = finalStep ? t("Verify and deliver", "完成验证并交付") : t("Advance a stage", "推进阶段");
@@ -223,6 +267,10 @@ window.ExpectationDemo = {
     function reset() {
       scenario = el("demo-scenario").value;
       elapsed = 0;
+      paused = 0;
+      connected = true;
+      learningStep = 0;
+      started = false;
       tick = Date.now();
       const option = el("demo-scenario").selectedOptions[0];
       const prompt = pair(option.dataset.en, option.dataset.zh);
@@ -245,7 +293,11 @@ window.ExpectationDemo = {
         Object.assign(task, { title: pair("Demo · Show a preview first", "演示 · 先看页面效果"), plan: plan([pair("Show the current page preview", "展示已有页面预览"), pair("Complete interactions and content", "补齐交互与内容"), pair("Finish relevant verification", "完成相关验证")]) });
         Object.assign(task.expectation, { outcome: pair("Show a preview, then continue the agreed delivery", "先展示预览，再继续原定页面交付"), scope: pair("The originally agreed page scope", "原定页面范围保持不变"), depth: pair("Preview first; interactions and verification still required", "当前优先预览；最终仍需交互和验证"), evidence: [pair("Previously agreed: finish the page and verify its interactions.", "先前已确认：完成页面并验证相关交互。"), prompt] });
       }
-      view = { schema_version: 1, enabled: true, thread_id: "browser-demo", elapsed_seconds: 0, activity_state: "active", task };
+      task.clock = { mode: "waiting", needs_refresh: false, reason: "" };
+      task.budget = { estimate_timing: "before_work", initial_raw: task.forecast && { ...task.forecast }, learning: { mode: "off", sample_count: 0 } };
+      task.timing_basis = "recorded_execution_v1";
+      view = { schema_version: 2, enabled: true, thread_id: "browser-demo", elapsed_seconds: 0, activity_state: "active", task,
+        timing_complete: true, learning_settings: { enabled: false, scope: "project" }, learning_summary: { counts: {} } };
       explanation = explanations[scenario];
       revise(pair("Initial sample task recorded", "首次登记演示场景"));
     }
@@ -259,7 +311,9 @@ window.ExpectationDemo = {
       task.plan = plan(index ? [pair("Review the current state and issues", "梳理现状与问题"), pair("Fix confirmed issues", "修复确认的问题"), pair("Add verification and deliver", "补充验证并交付")] : [pair("Locate startup or main flow issues", "定位启动或主流程问题"), pair("Fix and verify the main flow", "修复并验证主要流程")]);
       task.forecast = { min_seconds: index ? 1200 : 300, max_seconds: index ? 2400 : 600, basis: pair("Sample estimate: the scope choice changes the work in the original plan.", "演示估计：范围选择改变了原计划涉及的工作。") };
       task.status = "running";
-      explanation = pair(`Scope confirmed: ${answer.en}. Further changes update this same plan.`, `范围已确认：${answer.zh}。之后有变化时更新同一份计划。`);
+      task.clock.mode = "waiting";
+      task.budget.initial_raw = { ...task.forecast };
+      explanation = pair(`Scope confirmed: ${answer.en}. Announce the budget before starting work.`, `范围已确认：${answer.zh}。现在先告知预算，再开始执行。`);
       revise(pair(`Scope updated from user choice: ${answer.en}`, `根据用户选择更新范围：${answer.zh}`));
     }
 
@@ -267,6 +321,13 @@ window.ExpectationDemo = {
     document.body.classList.add("demo");
     el("demo-scenario").onchange = reset;
     el("demo-reset").onclick = reset;
+    el("demo-start").onclick = () => {
+      started = true;
+      view.task.clock.mode = "running";
+      if (view.task.plan.length) view.task.plan[0].status = "in_progress";
+      explanation = pair("The delivery and initial budget (or uncertainty) were shown before execution. Real Codex tasks continue without this demo button.", "交付范围及初始预算（或不确定性）已在执行前告知。真实 Codex 任务会直接继续，无需点击这个演示按钮。");
+      revise(pair("Simulated execution started after the briefing", "已告知预期，开始模拟执行"));
+    };
     el("demo-advance").onclick = () => {
       const task = view.task;
       const step = task.plan.find((item) => item.status !== "completed");
@@ -277,6 +338,7 @@ window.ExpectationDemo = {
         syncTime();
         task.status = "completed";
         task.finished_at = now();
+        task.clock.mode = "finished";
         task.completion_evidence = [pair("Sample acceptance: all in-scope stages completed and verification results submitted.", "演示验收：当前范围内的步骤均已完成，并提交相应验证结果。")];
       }
       revise(next ? pair(`Sample milestone completed: ${step.label.en}`, `演示里程碑完成：${step.label.zh}`) : pair("Sample verification submitted; completion confirmed", "演示验收结果已提交，确认完成"));
@@ -291,19 +353,52 @@ window.ExpectationDemo = {
       syncTime();
       view.task.forecast = { min_seconds: Math.ceil(elapsed) + 300, max_seconds: Math.ceil(elapsed) + 600, basis: pair("Sample finding: one additional failure case needs verification.", "演示：调查发现还需补充一种异常情况的验证。") };
       view.task.status = "running";
+      view.task.clock.needs_refresh = false;
       revise(pair("Extra verification found: allow 5–10 more minutes; preserve the first estimate", "发现额外验证工作，预计还需 5–10 分钟；保留首次估计"));
     };
     el("demo-interrupt").onclick = () => {
+      syncTime();
       view.task.status = view.task.status === "interrupted" ? view.task.forecast ? "running" : "estimating" : "interrupted";
+      view.task.clock.mode = view.task.status === "interrupted" ? "paused" : "running";
+      view.task.clock.needs_refresh = true;
       revise(view.task.status === "interrupted" ? pair("User interrupted the sample task; it is not complete", "用户中断了演示任务，尚未完成") : pair("Sample task resumed with the same scope", "恢复演示任务，沿用原范围"));
     };
     el("demo-toggle").onclick = () => {
-      if (!view.enabled) {
-        if (view.task.status !== "completed") elapsed += (Date.now() - tick) / 1000;
-        tick = Date.now();
-      }
       syncTime();
       view.enabled = !view.enabled;
+      if (view.enabled) view.task.clock.needs_refresh = true;
+      show();
+    };
+    el("demo-wait").onclick = () => {
+      syncTime();
+      const waiting = view.task.clock.mode !== "waiting";
+      view.task.clock.mode = waiting ? "waiting" : "running";
+      view.task.clock.reason = waiting ? pair("Waiting for your choice in the original conversation.", "等待你在原对话中确认选择。") : "";
+      view.task.clock.needs_refresh = true;
+      if (!waiting) paused += 120; // Explicit demonstration jump; never presented as measured data.
+      explanation = waiting ? pair("Execution time pauses here. Reply in the original conversation for a real task.", "执行计时在这里暂停；真实任务请在原对话回复。") : pair("Sample: 2 minutes of waiting were added. Revise the estimate to continue the countdown.", "演示加入了 2 分钟等待，请更新估计后继续显示剩余时间。");
+      revise(explanation);
+    };
+    el("demo-learning").onclick = () => {
+      learningStep = (learningStep + 1) % 4;
+      const modes = ["off", "collecting", "observing", "applied"];
+      const count = [0, 4, 12, 24][learningStep];
+      view.learning_settings.enabled = learningStep !== 0;
+      view.learning_summary.counts = { eligible: count, excluded: learningStep ? 2 : 0, pending: 1 };
+      view.task.budget.learning = { mode: modes[learningStep], scope: "project", sample_count: count, factor: learningStep >= 2 ? 1.2 : 1, comparisons: learningStep === 3 ? 16 : 4 };
+      if (learningStep >= 2) Object.assign(view.task.budget.learning, {
+        baseline_metrics: { coverage: .5, relative_width: .7, interval_score: 2.8 },
+        candidate_metrics: { coverage: .8, relative_width: .84, interval_score: 1.1 }
+      });
+      const raw = view.task.budget.initial_raw;
+      view.task.forecast = { ...raw, min_seconds: raw.min_seconds * (learningStep === 3 ? 1.2 : 1), max_seconds: raw.max_seconds * (learningStep === 3 ? 1.2 : 1) };
+      explanation = pair("Synthetic history illustrates learning states. These figures are not real users or measured accuracy.", "用合成历史演示学习状态；这些数字不代表真实用户数据或实测准确率。");
+      revise(pair("Demo learning state changed", "切换演示学习状态"));
+    };
+    el("demo-disconnect").onclick = () => {
+      syncTime();
+      connected = !connected;
+      if (connected) view.task.clock.needs_refresh = true;
       show();
     };
     window.addEventListener("bridge-languagechange", show);
@@ -331,7 +426,9 @@ window.ExpectationDemo = {
   const statusNames = () => ({
     disabled: t("Turned off", "已停用"), empty: t("Waiting for a task", "等待任务"), needs_clarification: t("Needs clarification", "待澄清"),
     estimating: t("Estimating", "估算中"), running: t("In progress", "进行中"), stale: t("Estimate needs updating", "预测待更新"),
-    interrupted: t("Interrupted", "已中断"), completed: t("Completed", "已完成"), loading: t("Connecting", "连接中"), turn_stopped: t("Turn ended", "本轮已结束"), recorded: t("Plan recorded", "计划已登记")
+    interrupted: t("Interrupted", "已中断"), completed: t("Completed", "已完成"), loading: t("Connecting", "连接中"), turn_stopped: t("Turn ended", "本轮已结束"), recorded: t("Plan recorded", "计划已登记"),
+    ready: t("Before work", "开工前告知"), waiting: t("Waiting for you", "等待你回复"), paused: t("Paused", "已暂停"), unknown: t("Activity unconfirmed", "活动状态待确认"),
+    cancelled: t("Cancelled", "已取消"), failed: t("Stopped with an issue", "因故终止"), disconnected: t("Disconnected", "连接中断")
   });
   const stepNames = () => ({ completed: t("Completed", "已完成"), in_progress: t("In progress", "进行中"), pending: t("Pending", "待开始") });
   const text = (id, value) => { el(id).textContent = value == null ? "" : String(value); };
@@ -377,7 +474,7 @@ window.ExpectationDemo = {
 
   function elapsedNow() {
     if (!currentView || !currentView.task || !numeric(currentView.elapsed_seconds)) return null;
-    const frozen = !currentView.enabled || currentView.task.status === "completed" || Boolean(currentView.task.finished_at) || lastError;
+    const frozen = !currentView.enabled || currentView.clock_running === false || Boolean(currentView.task.finished_at) || lastError;
     return currentView.elapsed_seconds + (frozen ? 0 : Math.max(0, (Date.now() - receivedAt) / 1000));
   }
 
@@ -385,11 +482,15 @@ window.ExpectationDemo = {
     if (!view.enabled) return "disabled";
     const task = view.task;
     if (!task) return "empty";
-    if (task.status === "needs_clarification" || task.status === "interrupted" || task.status === "completed") return task.status;
+    if (lastError) return "disconnected";
+    if (["needs_clarification", "interrupted", "completed", "cancelled", "failed"].includes(task.status)) return task.status;
+    if (view.before_work) return "ready";
+    if (["waiting", "paused", "unknown"].includes(view.clock_mode)) return view.clock_mode;
     if (view.activity_state === "turn_stopped") return "turn_stopped";
     if (view.forecast_stale || (task.forecast && numeric(elapsed) && elapsed > task.forecast.max_seconds)) return "stale";
     if (!task.forecast) return "estimating";
-    if (!isDemo && view.activity_state === "unknown") return "recorded";
+    if (view.needs_refresh) return "recorded";
+    if (!isDemo && view.activity_state === "unknown" && !task.clock) return "recorded";
     return "running";
   }
 
@@ -401,6 +502,7 @@ window.ExpectationDemo = {
     el("status-badge").dataset.status = status;
     text("status-text", status === "disabled" && !task ? t("Not enabled", "未启用") : statusNames()[status]);
     text("elapsed-time", duration(elapsed, true));
+    renderTimeline(task, elapsed, status);
     if (!task) {
       text("remaining-time", "—");
       return;
@@ -410,15 +512,27 @@ window.ExpectationDemo = {
     if (!currentView.enabled) {
       remaining = t("Turned off", "已停用");
       note = t("Updates are off for this chat. Showing the last record.", "已停止本对话的后续同步；展示最近记录。");
+    } else if (status === "ready") {
+      remaining = task.forecast ? rangeText(task.forecast) : t("Time uncertain", "时间待确认");
+      note = t("Delivery and budget are shown before the demo starts. A clear real task proceeds without extra approval.", "先看交付与预算，再开始演示。真实任务需求明确时会直接执行，不增加审批。");
     } else if (status === "completed") {
       remaining = t("Completed", "已完成");
       note = t("Completion is confirmed by evidence, not elapsed time.", "完成由验收证据确认，不由时间决定。");
+    } else if (["cancelled", "failed"].includes(status)) {
+      remaining = statusNames()[status];
+      note = t("This task ended without confirmed completion. Its time is excluded from calibration.", "本任务结束但未确认完成，其耗时不用于正常完成预算校准。");
+    } else if (["waiting", "paused"].includes(status)) {
+      remaining = t("After resuming", "恢复后更新");
+      note = task.clock && task.clock.reason || t("Execution time is paused; waiting is shown separately.", "执行预算计时暂停，等待时间单独记录。");
+    } else if (["unknown", "disconnected"].includes(status)) {
+      remaining = t("Awaiting update", "等待确认");
+      note = t("Showing the last observed execution time. A fresh record is needed before another estimate.", "显示最后确认的执行时间，收到新记录后再更新估计。");
     } else if (status === "needs_clarification") {
       remaining = t("Awaiting reply", "待确认");
-      note = t("Waiting for expectations to be confirmed. Elapsed time includes waiting.", "正在等待预期确认；经过时间包含等待。");
+      note = task.clock ? t("Clarify the deliverable before dependent work. Waiting does not consume the execution budget.", "先确认交付选择，再执行相关工作；等待不消耗执行预算。") : t("Waiting for expectations to be confirmed. Elapsed time includes waiting.", "正在等待预期确认；经过时间包含等待。");
     } else if (status === "interrupted") {
       remaining = t("After resuming", "恢复后更新");
-      note = t("Task interrupted. Elapsed time includes the interruption.", "任务已中断；经过时间包含中断期间。");
+      note = task.clock ? t("Execution time paused. Refresh the remaining estimate after resuming.", "执行时间已暂停，恢复后更新剩余估计。") : t("Task interrupted. Elapsed time includes the interruption.", "任务已中断；经过时间包含中断期间。");
     } else if (status === "turn_stopped") {
       remaining = t("Awaiting update", "待后续记录");
       note = currentView.forecast_stale ? t("This turn ended. Awaiting a new record and a revised estimate.", "本轮已结束，等待后续记录；预测也需要更新。") : t("This turn ended. The task has not been confirmed complete.", "本轮已结束，等待后续记录；任务尚未确认完成。");
@@ -427,13 +541,57 @@ window.ExpectationDemo = {
       note = t("The estimate needs revising. Passing it does not mean the task is complete.", "当前预测需要更新，时间超出不代表任务完成。");
     } else if (status === "recorded") {
       remaining = t("Execution unconfirmed", "执行状态未确认");
-      note = t("The plan is saved. No matching live turn signal is available; elapsed time is not proof of execution.", "计划已保存，尚无匹配的实时回合信号；经过时间不代表正在执行。");
+      note = currentView.needs_refresh ? t("Execution resumed; the previous estimate needs a fresh basis.", "执行已恢复，旧预测需要新的估计依据。") : t("The plan is saved. No matching live turn signal is available; elapsed time is not proof of execution.", "计划已保存，尚无匹配的实时回合信号；经过时间不代表正在执行。");
     } else if (task.forecast && numeric(elapsed)) {
       remaining = rangeText({ min_seconds: Math.max(0, task.forecast.min_seconds - elapsed), max_seconds: Math.max(0, task.forecast.max_seconds - elapsed) });
     }
     text("remaining-time", remaining);
     text("time-note", note);
+    if (task.clock && !currentView.before_work) {
+      const delta = !lastError && currentView.enabled && ["waiting", "paused"].includes(currentView.clock_mode) ? Math.max(0, (Date.now() - receivedAt) / 1000) : 0;
+      text("paused-time", t(`Known waiting: ${duration((currentView.paused_seconds || 0) + delta, true)}${currentView.timing_complete === false ? " · incomplete timing" : ""}`, `已知等待：${duration((currentView.paused_seconds || 0) + delta, true)}${currentView.timing_complete === false ? " · 时间记录不完整" : ""}`));
+    } else text("paused-time", "");
     syncFloating();
+  }
+
+  function renderTimeline(task, elapsed, status) {
+    const forecast = task && task.forecast;
+    const visible = forecast && numeric(elapsed);
+    el("budget-timeline").hidden = !visible;
+    if (!visible) return;
+    const end = Math.max(forecast.max_seconds * 1.15, elapsed * 1.1, 60);
+    const percent = (value) => `${Math.min(100, value / end * 100)}%`;
+    el("timeline-band").style.left = percent(forecast.min_seconds);
+    el("timeline-band").style.width = percent(forecast.max_seconds - forecast.min_seconds);
+    el("timeline-marker").style.left = percent(elapsed);
+    el("timeline-spent").style.width = percent(elapsed);
+    el("budget-timeline").dataset.status = status;
+    text("timeline-range", rangeText(forecast));
+    text("timeline-end", duration(end));
+    el("budget-timeline").setAttribute("aria-label", t(`Elapsed ${duration(elapsed)}; estimated finish ${rangeText(forecast)}. Not a completion percentage.`, `已进行 ${duration(elapsed)}，预计完成区间 ${rangeText(forecast)}；不是完成百分比。`));
+  }
+
+  function renderLearning(view) {
+    const learning = view.task && view.task.budget && view.task.budget.learning || {};
+    const settings = view.learning_settings || {};
+    const summary = view.learning_summary || {};
+    const mode = !settings.enabled || !view.enabled ? "off" : summary.mode === "unavailable" || learning.mode === "unavailable" ? "unavailable" : settings.applies_to_current_task === false ? "next_task" : learning.mode || "collecting";
+    const modes = { off: t("Off", "已关闭"), ineligible: t("Not eligible", "本次不用于学习"), collecting: t("Collecting", "积累记录"), observing: t("Observing", "观察效果"), applied: t("Applied", "已用于校准"), next_task: t("Next task", "下个任务生效"), unavailable: t("Unavailable", "暂不可用") };
+    const scopes = { thread: t("This conversation", "当前对话"), project: t("This local project", "当前本地项目"), machine: t("This machine", "本机") };
+    text("learning-status", modes[mode] || modes.collecting);
+    const scope = scopes[settings.scope || "thread"];
+    text("learning-description", mode === "off" ? t("Optional local statistics. Enable a learning scope in the original conversation.", "可选的本地统计。在原对话中选择学习范围并开启。") : mode === "ineligible" ? t("This task cannot train future budgets. See the reason below; continue the original work.", "本次记录不用于校准后续预算，原因见下方；继续完成原任务。") : mode === "next_task" ? t(`${scope} is selected for future tasks. The current budget keeps its original basis.`, `后续任务使用${scope}的统计，当前预算保留原始依据。`) : mode === "unavailable" ? t("Local statistics are unavailable. The original estimate remains usable.", "本地统计暂不可用，继续使用原始预算。") : t(`${scope} · ${learning.sample_count || 0} comparable past tasks. No extra model calls.`, `${scope} · 参考 ${learning.sample_count || 0} 个可比历史任务，不增加模型调用。`));
+    const counts = summary.counts || {};
+    text("learning-counts", settings.enabled && view.enabled ? t(`Usable ${counts.eligible || 0} · excluded ${counts.excluded || 0} · pending ${counts.pending || 0}`, `可用 ${counts.eligible || 0} · 排除 ${counts.excluded || 0} · 未完成 ${counts.pending || 0}`) : "");
+    const raw = view.task && view.task.budget && view.task.budget.initial_raw;
+    const originalScope = scopes[learning.scope] || t("No learning scope", "未使用历史作用域");
+    text("learning-detail", raw ? t(`Original budget: ${rangeText(raw)}. Candidate factor: ${learning.factor || 1}×. ${learning.comparisons || 0} prior comparisons. Original scope: ${originalScope}.`, `原始预算：${rangeText(raw)}。候选校准倍率：${learning.factor || 1}×；已有 ${learning.comparisons || 0} 次事前对照。原估计作用域：${originalScope}。`) : t("History helps calibrate a justified estimate; it does not manufacture one.", "历史用于校准有依据的预算，不会凭空生成估时。"));
+    const base = learning.baseline_metrics, candidate = learning.candidate_metrics;
+    const reasons = { estimate_after_start: t("estimate made after work began", "开始工作后补的估计"), estimate_timing_unknown: t("estimate timing unconfirmed", "估计是否在开工前未确认"), timing_unconfirmed: t("timing unconfirmed", "计时未确认"), unobserved_interval: t("unobserved interval", "存在未观察时段"), scope_changed: t("scope changed", "交付范围变化"), model_unknown: t("model identity unavailable", "模型标识未知"), model_changed: t("model changed", "运行模型变化"), no_initial_budget: t("no initial estimate", "无事前预算"), invalid_duration: t("invalid duration", "时间记录无效"), clock_reversed: t("clock changed", "系统时钟变化"), cancelled: t("cancelled", "已取消"), failed: t("failed", "未成功交付") };
+    const currentReason = learning.reason && (reasons[learning.reason] || learning.reason);
+    const exclusions = Object.entries(summary.exclusions || {}).map(([codes, count]) => `${codes.split(",").map(code => reasons[code] || code).join(" / ")}: ${count}`);
+    text("learning-exclusions", exclusions.length ? t(`Excluded: ${exclusions.join("; ")}`, `未纳入校准：${exclusions.join("；")}`) : currentReason || "");
+    text("learning-metrics", base && candidate ? t(`Interval coverage: ${Math.round(base.coverage * 100)}% → ${Math.round(candidate.coverage * 100)}%. Relative width: ${base.relative_width} → ${candidate.relative_width}. Error score: ${base.interval_score} → ${candidate.interval_score} (lower is better). These are past results, not a guarantee.`, `历史区间覆盖：${Math.round(base.coverage * 100)}% → ${Math.round(candidate.coverage * 100)}%。相对宽度：${base.relative_width} → ${candidate.relative_width}。误差分数：${base.interval_score} → ${candidate.interval_score}（越低越好）。历史结果不保证下次准确。`) : t("Estimates remain uncalibrated until enough prospective comparisons show an improvement.", "积累足够的事前对照并观察到改善后，才采用校准预算。"));
   }
 
   function renderList(node, items, mapper = valueText) {
@@ -453,7 +611,7 @@ window.ExpectationDemo = {
     el("plan-list").replaceChildren(...plan.map((step, index) => {
       const row = document.createElement("li");
       row.className = "plan-step";
-      const paused = step.status === "in_progress" && (!currentView.enabled || task.status === "interrupted" || currentView.activity_state === "turn_stopped");
+      const paused = step.status === "in_progress" && (!currentView.enabled || ["waiting", "paused", "unknown"].includes(currentView.clock_mode) || task.status === "interrupted" || currentView.activity_state === "turn_stopped");
       row.dataset.status = paused ? "paused" : step.status;
       const icon = document.createElement("span");
       icon.className = "step-icon";
@@ -512,6 +670,10 @@ window.ExpectationDemo = {
     text("clarification-question", clarification && clarification.question || unresolved.map(valueText).join("；") || t("Confirm the scope and depth in your original chat.", "请在原对话中确认任务的范围与完成深度。"));
     renderList(el("clarification-options"), array(clarification && clarification.options));
     renderPlan(task);
+    const stage = task && array(task.plan).find((step) => step.status === "in_progress");
+    text("current-stage", stage ? t(`Current stage · ${stage.label}`, `当前阶段 · ${stage.label}`) : "");
+    renderLearning(view);
+    text("timing-basis", task && task.clock ? t("Since the plan record; known pauses excluded. Earlier planning is not measured.", "从计划登记起算；已知等待另计，之前的规划时间未计入。") : t("Legacy record: includes waiting; excludes time before the first record.", "旧版记录：包含等待，首次登记前的耗时未计入。"));
     const completion = array(task && task.completion_evidence);
     el("completion-panel").hidden = !task || task.status !== "completed" || completion.length === 0;
     renderList(el("completion-evidence"), completion);
@@ -526,7 +688,8 @@ window.ExpectationDemo = {
     el("export-button").disabled = !task;
     text("connection-text", isDemo ? t("Sample data · only in this page", "演示数据 · 仅保存在本页") : view.enabled ? t("Connected to local records", "本地记录已连接") : t("Connected · not enabled for this chat", "本地记录已连接 · 本对话未启用"));
     el("connection-dot").classList.remove("offline");
-    text("updated-text", task && task.updated_at ? t(`Updated ${clockText(task.updated_at)}`, `记录更新于 ${clockText(task.updated_at)}`) : t("Progress follows task records", "进度由任务记录同步"));
+    const hookText = !isDemo ? view.last_hook ? t(` · Last hook ${clockText(view.last_hook)}`, ` · 最近事件 ${clockText(view.last_hook)}`) : t(" · No automatic event observed", " · 尚无自动事件记录") : "";
+    text("updated-text", (task && task.updated_at ? t(`Updated ${clockText(task.updated_at)}`, `记录更新于 ${clockText(task.updated_at)}`) : t("Progress follows task records", "进度由任务记录同步")) + hookText);
     el("connection-notice").hidden = true;
     document.title = `${task && task.title || t("Task progress", "任务进度")} · ${t("Expectation Bridge", "预期桥")}`;
     updateClock();
@@ -547,7 +710,7 @@ window.ExpectationDemo = {
       text("task-outcome", t("Use the full link returned when you start the local panel.", "请使用本地面板启动时返回的完整链接。"));
       text("status-text", t("Disconnected", "未连接"));
     }
-    syncFloating();
+    updateClock();
   }
 
   async function poll() {
@@ -572,6 +735,7 @@ window.ExpectationDemo = {
       const view = await response.json();
       if (!view || typeof view.enabled !== "boolean") throw new Error("invalid state");
       render(view);
+      if (!view.enabled || view.task && view.task.finished_at) delay = 15000;
     } catch (_error) {
       showError("Cannot read local records right now. Check that the panel server is running. Updates resume when it reconnects.", "暂时无法读取本地任务记录。请确认面板服务仍在运行；连接恢复后会自动同步。");
       delay = 5000;
@@ -660,7 +824,8 @@ window.ExpectationDemo = {
       `## ${t("Time record", "时间记录")}`, "",
       `- ${t("First total estimate", "首次预计总时长")}: ${task.initial_forecast ? rangeText(task.initial_forecast) : t("No estimate yet", "尚无预测")}`,
       `- ${t("Latest total estimate", "最新预计总时长")}: ${task.forecast ? rangeText(task.forecast) : t("No estimate yet", "尚无预测")}`,
-      `- ${t("Elapsed", "已记录时间")}: ${duration(elapsedNow(), true)} (${t("since first record, including waiting; earlier time excluded", "从首次登记起，包含等待；此前耗时未计入")})`,
+      `- ${t("Elapsed", "已记录时间")}: ${duration(elapsedNow(), true)} (${task.clock ? t("since plan record, known pauses excluded", "从计划登记起，已知等待另计") : t("since first record, including waiting; earlier time excluded", "从首次登记起，包含等待；此前耗时未计入")})`,
+      `- ${t("Learning", "学习状态")}: ${el("learning-status").textContent} · ${el("learning-detail").textContent}`,
       `- ${t("Estimate basis", "估算依据")}: ${task.forecast && task.forecast.basis || t("Not recorded yet", "尚未记录")}`, "",
       `## ${t("Original plan", "原计划阶段")}`, "", ...array(task.plan).map((step) => `- [${step.status === "completed" ? "x" : " "}] ${step.label} (${stepNames()[step.status] || t("Awaiting update", "待更新")})`), "",
       `## ${t("Expectation evidence", "预期依据")}`, "", ...array(expectation.evidence).map((item) => `- ${valueText(item)}`), "",
@@ -691,7 +856,9 @@ window.ExpectationDemo = {
   document.querySelector(".brand").addEventListener("click", (event) => { event.preventDefault(); setCompact(false); window.scrollTo({ top: 0, behavior: "smooth" }); });
   window.addEventListener("beforeunload", () => { clearTimeout(pollTimer); if (floatingWindow && !floatingWindow.closed) floatingWindow.close(); });
   window.addEventListener("bridge-view-rendered", syncFloating);
+  window.addEventListener("bridge-demo-disconnect", () => showError("Demo connection lost. Showing the last record.", "演示连接中断，显示最后记录。"));
   window.addEventListener("bridge-languagechange", () => {
+    el("toast").hidden = true;
     setCompact(document.body.classList.contains("compact"));
     const error = connectionError;
     if (!isDemo && currentView) {

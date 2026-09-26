@@ -1,6 +1,8 @@
 # Compatibility and verification
 
-Version 0.3.1 is a public preview. Distinguish automated tests from successful native host events and from user-experience evidence. See the [versioned release checks](RELEASE_CHECKS.md) and [hosted CI runs](https://github.com/liulinlin718-netizen/expectation-bridge/actions/workflows/ci.yml) for the exact version and commit tested.
+Version 0.5.0 makes pre-work clarification and budget announcement the primary interaction and adds estimate-origin eligibility to local learning. The 118-test local suite, browser checks and independent explicitly invoked skill scenarios passed. See [startup behavior and evidence](STARTUP.md). This does not establish automatic hook delivery or real-world ETA accuracy. Earlier evidence below retains its version-specific scope.
+
+Version 0.4.0 adds plugin-local budget clocks, visualization and opt-in statistical learning. Distinguish local tests from native host events and user-experience evidence. The local Windows/Python 3.14.3 suite passed 108 tests. Browser checks cover English/Chinese, a 390px layout, known waits, interruption, reconnect, completion, receipt export and the floating view, including a real local controller with explicitly synthetic history. The 0.4.0 package also passed native installation and explicit activate/record/learning/finish/off checks in an isolated Codex profile; this does not establish automatic hook delivery. See [release checks](RELEASE_CHECKS.md) and [hosted CI runs](https://github.com/liulinlin718-netizen/expectation-bridge/actions/workflows/ci.yml) for version-specific evidence; earlier host evidence below refers to 0.3.1 unless stated otherwise.
 
 | Area | Current evidence |
 |---|---|
@@ -11,7 +13,7 @@ Version 0.3.1 is a public preview. Distinguish automated tests from successful n
 | Automatic host hooks | Commands and routing tested directly. Real isolated `hooks/list` discovered all four enabled plugin hooks with no parse errors, but each was `untrusted`. Review via `/hooks` in the same CLI profile. Automatic event delivery and hook-process identity, including after fork, still need target-client validation. |
 | Task and fork identity | In an isolated real App Server, two new tasks and a fork received distinct IDs. Explicit controller writes for those IDs stayed isolated across restart/resume. History was seeded with one controlled user item through `thread/inject_items`; no model turn or hook ran. This does not prove identity propagation into automatic hooks. |
 | Browser | Chromium is the development browser. The candidate passed live installed-runtime checks for scope changes, off/on, recovery, completion and server reconnect; English/Chinese and a 390px layout were checked. |
-| Linux and Python 3.10 | Covered by the hosted CI matrix. These automated checks do not establish native host-hook delivery on Linux. |
+| Linux and Python 3.10 | Included in the hosted CI matrix; a successful run must be checked for the specific release commit. Local 0.4.0 Windows checks do not establish Linux results or native hook delivery. |
 | Other agent harnesses | Not supported by this release; do not assume hook compatibility. |
 | Time prediction or UX benefit | Not validated by a user study. Forecasts are advisory and may remain unknown. |
 
@@ -52,3 +54,6 @@ Store only the minimal event names, IDs and outcomes needed for this check. Mark
 - A browser floating window is not a native Codex UI extension or a guaranteed system-wide always-on-top view.
 - Version 0.3.1 defaults to persistent `~/.expectation-bridge`; v0.3.0 used temporary storage. Select an absolute `EXPECTATION_BRIDGE_DATA` for another drive and keep CLI/hooks aligned; migrate old records before temporary cleanup.
 - Source export and personal developer installation use locally supplied official helpers; those helpers are not redistributed.
+- New learning is opt-in. Unknown model identity, unconfirmed or missing timing, changed scope and unsuccessful outcomes are excluded from correction; exclusion counts and reasons are visible. Native model metadata is consumed only when actually supplied by a verified hook identity.
+- Observation-mode comparisons and synthetic replay verify the algorithm, not real-world prediction accuracy. Real users must accumulate comparable observed tasks before calibration can apply.
+- Schema 1 can be read and is backed up on its first in-place upgrade. Downgrading to 0.3.1 requires restoring suitable old records; it cannot interpret schema 2 or reconstruct historical pauses.
