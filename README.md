@@ -56,9 +56,9 @@ Tracking starts off in each new chat. Enabling it on its own or checking setup t
 ## What you see
 
 - **Planning.** Codex shares the deliverable, total time range and reasoning in chat. If a choice changes the result, it asks a focused question first.
-- **Execution.** The local read-only panel shows the remaining range, estimated finish in your time zone and current step. Open a floating view via picture-in-picture or a popup. Known waits are counted separately.
+- **Execution.** With a confirmed turn, the local panel shows the current step, time left and estimated finish in your time zone. If activity is unconfirmed, including when first enabling tracking, the last recorded range stays fixed with its timestamp. A floating view is optional.
 - **Changes.** Codex explains what changed and updates the remaining range. The countdown disappears during a pause, disconnection or overrun. Copy an answer or request for an update and send it in the original chat.
-- **Delivery.** The result and verification evidence take priority. Only a verified delivery marks the task complete.
+- **Delivery.** Asking for a preview first keeps the agreed work in scope. Recorded requirements survive plan changes. The plugin checks that the agent supplies evidence for each one. The agent runs the checks.
 
 ## How estimates improve
 
@@ -66,7 +66,7 @@ Learning is optional and off by default. Choose a conversation, a local project 
 
 1. The agent provides a range with its original plan. A local calculation can adjust that first range before it is announced.
 2. After eight comparable results, the plugin starts testing corrections in the background of ordinary record writes. The user still sees the plan's estimate.
-3. After at least ten prospective comparisons, a correction can be used if it improves median error without reducing coverage or worsening the interval score. The plugin falls back to the plan when the evidence weakens.
+3. After at least ten prospective comparisons, a correction can be used if it improves median error without reducing coverage or worsening the interval score. The original range is retained if corrections have made estimates worse for similarly sized tasks.
 
 The panel shows whether the latest task counted, reasons for exclusions and how many more observations are needed. Unknown models, late estimates, scope changes and incomplete timing stay out of calibration. Accuracy depends on workload and record quality. [Learning rules and controls](plugins/expectation-bridge/skills/expectation-bridge/references/calibration.md)
 

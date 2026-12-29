@@ -53,6 +53,32 @@ class LearningTests(unittest.TestCase):
         self.assertGreater(rows[-1]["shown_hi"], 600)
         self.assertLess(rows[-1]["shown_hi"], 1200)
 
+    def test_large_jobs_do_not_override_a_reliable_short_estimate(self):
+        # Same cohort, four long tasks to each short one. Only the long ones run late.
+        corrected = protected = False
+        for i in range(32):
+            short = i % 5 == 4
+            start = {"outcome": "Fix", "scope": "Login", "depth": "Verify", "basis": "Test suite",
+                     "minutes": [4, 6] if short else [8, 12], "model": "known"}
+            with patch("bridge_core.utc_now", return_value=moment(i * 2000)):
+                task = self.store.start("A", start, before_work=True)["task"]
+            learning = task["budget"]["learning"]
+            if learning["mode"] == "applied":
+                corrected = True
+                self.assertFalse(short)
+                self.assertGreaterEqual(task["forecast"]["max_seconds"], 1080)
+            if short:
+                self.assertEqual(task["forecast"]["max_seconds"], 360)
+                if corrected:
+                    protected = True
+                    self.assertEqual(learning["mode"], "observing")
+                    self.assertGreater(learning["candidate"]["min_seconds"], 270)
+            with patch("bridge_core.utc_now", return_value=moment(i * 2000 + (270 if short else 1080))):
+                self.store.finish("A", {"task_id": task["task_id"], "expected_revision": task["revision"],
+                                        "timing_complete": True, "evidence": ["Tested"]})
+
+        self.assertTrue(protected, "Exercise a short job after long jobs benefit from calibration")
+
     def test_read_only_panel_counts_the_latest_result_and_respects_scope_and_clear(self):
         for i in range(9):
             _, done = self.run_task(i)

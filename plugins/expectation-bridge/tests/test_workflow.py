@@ -185,6 +185,8 @@ class WorkflowTests(unittest.TestCase):
             self.store.finish("A", {**ref(new), "completed_steps": ["1"], "evidence": ["Only one"]})
 
     def test_scoped_change_or_pause_requires_a_fresh_remaining_estimate(self):
+        self.store.activate("A")
+        self.store.note_event("A", "UserPromptSubmit", "bound")
         state = self.store.start("A", PLAN, activate=True, before_work=True)
         for delta in ({"remaining_minutes": [1, 3]}, {"activity": "paused"}, {"activity": "running"},
                       {"scope": "Add another city"}, {"remaining_minutes": [3, 6]}):
@@ -226,6 +228,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(compact_view(state)["status"], "estimating")
 
     def test_live_brief_deducts_execution_time_and_hides_expired_estimates(self):
+        self.store.activate("A")
+        self.store.note_event("A", "UserPromptSubmit", "bound")
         with patch("bridge_core.utc_now", return_value=moment(0)):
             state = self.store.start("A", PLAN, activate=True, before_work=True)
         note = briefing(state, moment(60))
@@ -241,6 +245,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIsNone(compact_view(self.store.disable("A"))["budget"])
 
     def test_live_status_does_not_copy_plan_or_revision_history(self):
+        self.store.activate("A")
+        self.store.note_event("A", "UserPromptSubmit", "bound")
         with patch("bridge_core.utc_now", return_value=moment(0)):
             state = self.store.start("A", PLAN, activate=True, before_work=True)
         view = build_view(state, datetime.fromisoformat(moment(75)))
@@ -248,6 +254,143 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(compact_view(state, moment(75))["status"], view["status"])
             self.assertEqual(briefing(state, moment(75))["time_range"]["max_seconds"],
                              view["remaining_range"]["max_seconds"])
+
+    def test_reading_status_and_receiving_another_turn_preserve_the_last_estimate(self):
+        from projections import panel_view
+        self.store.activate("A")
+        self.store.note_event("A", "UserPromptSubmit", "first")
+        with patch("bridge_core.utc_now", return_value=moment(0)):
+            state = self.store.start("A", {**PLAN, "minutes": [8, 15]}, before_work=True)
+        old = self.store._path("A").read_bytes()
+        self.assertEqual(briefing(self.store.read("A"), moment(180))["time_range"]["max_seconds"], 720)
+        self.assertEqual(self.store._path("A").read_bytes(), old)
+        with patch("bridge_core.utc_now", return_value=moment(180)):
+            self.store.note_event("A", "UserPromptSubmit", "second")
+        state = self.store.read("A")
+        last = {"at": moment(180), "min_seconds": 300, "max_seconds": 720, "kind": "remaining"}
+        for now in (180, 1800):
+            note = briefing(state, moment(now))
+            self.assertIsNone(note["time_range"])
+            self.assertEqual(note["last_estimate"], last)
+            panel = panel_view(state, moment(now))
+            self.assertEqual(panel["last_estimate"], last)
+            self.assertFalse(panel["clock_running"])
+        with patch("bridge_core.utc_now", return_value=moment(1800)):
+            state = self.store.update("A", {**ref(state), "reason": "Back to work", "activity": "running",
+                                            "remaining_minutes": [3, 6]})
+        self.assertNotIn("last_estimate", briefing(state, moment(1830)))
+        self.assertEqual(briefing(state, moment(1830))["time_range"]["max_seconds"], 330)
+        self.assertFalse(panel_view(state, moment(1830))["timing_complete"])
+
+    def test_unbound_first_turn_has_a_budget_without_claiming_live_activity(self):
+        from projections import panel_view
+        with patch("bridge_core.utc_now", return_value=moment(0)):
+            state = self.store.start("A", PLAN, activate=True, before_work=True)
+        self.assertEqual(briefing(state)["time_kind"], "total")
+        self.assertEqual(briefing(state)["time_range"]["max_seconds"], 300)
+        self.store.note_event("A", "Interrupt", "unverified")
+        state = self.store.read("A")
+        for now in (45, 900):
+            view = panel_view(state, moment(now))
+            self.assertEqual(view["status"], "recorded")
+            self.assertFalse(view["clock_running"])
+            self.assertIsNone(view["remaining_range"])
+            self.assertEqual(view["last_estimate"]["kind"], "total")
+            self.assertEqual(view["last_estimate"]["max_seconds"], 300)
+            note = briefing(state, moment(now))
+            self.assertIsNone(note["time_range"])
+            self.assertEqual(note["last_estimate"], view["last_estimate"])
+        with patch("bridge_core.utc_now", return_value=moment(900)):
+            self.store.note_event("A", "UserPromptSubmit", "next")
+        unconfirmed = self.store.read("A")
+        self.assertEqual(briefing(unconfirmed, moment(901))["last_estimate"], view["last_estimate"])
+        self.assertEqual(build_view(unconfirmed, moment(901))["elapsed_seconds"], 0)
+
+    def test_later_estimate_does_not_rewrite_an_unknown_initial_budget(self):
+        self.store.activate("A")
+        self.store.note_event("A", "UserPromptSubmit", "one")
+        with patch("bridge_core.utc_now", return_value=moment(0)):
+            state = self.store.start("A", {**PLAN, "minutes": None}, before_work=True)
+        with patch("bridge_core.utc_now", return_value=moment(180)):
+            state = self.store.update("A", {**ref(state), "reason": "Route located", "remaining_minutes": [2, 4]})
+        self.assertIsNone(state["task"]["initial_forecast"])
+        self.assertIsNone(state["task"]["budget"]["initial_display"])
+        self.assertEqual(briefing(state, moment(180))["time_range"]["max_seconds"], 240)
+        self.assertEqual(state["task"]["forecast"]["max_seconds"], 420)
+
+    def test_stale_or_replaced_estimates_do_not_resurface_on_interrupt(self):
+        for key, when in (("expired", 300), ("changed", 120)):
+            self.store.activate(key)
+            self.store.note_event(key, "UserPromptSubmit", "one")
+            with patch("bridge_core.utc_now", return_value=moment(0)):
+                state = self.store.start(key, PLAN, before_work=True)
+            with patch("bridge_core.utc_now", return_value=moment(when)):
+                if key == "changed":
+                    self.store.update(key, {**ref(state), "scope": "Extra city", "reason": "More time"})
+                self.store.note_event(key, "Interrupt", "one")
+            note = briefing(self.store.read(key), moment(600))
+            self.assertIsNone(note["time_range"])
+            self.assertNotIn("last_estimate", note)
+
+    def test_replanning_cannot_discard_verification(self):
+        for kind in ("compact", "full"):
+            first = self.store.start(kind, PLAN, activate=True, before_work=True)
+            task = first["task"]
+            self.assertNotIn(PLAN["basis"], task["expectation"]["evidence"])
+            if kind == "compact":
+                state = self.store.update(kind, {**ref(first), "steps": PLAN["steps"][:1],
+                                                 "reason": "Show the preview first"})
+            else:
+                data = {**ref(first), "title": task["title"], "expectation": task["expectation"],
+                        "plan": task["plan"][:1], "budget": task["forecast"], "reason": "Preview"}
+                state = self.store.record(kind, data)
+                with self.assertRaises(ConflictError):
+                    self.store.record(kind, {**data, **ref(state), "task_id": "replacement"})
+            self.assertEqual(briefing(state)["requirements"], PLAN["steps"])
+            state = self.store.update(kind, {**ref(state), "done": 1, "reason": "Preview ready"})
+            self.assertTrue(build_view(state)["pending_verification"])
+            self.assertEqual(briefing(state)["action"], "verify")
+            with self.assertRaisesRegex(BridgeError, "evidence"):
+                self.store.finish(kind, {**ref(state), "completed_steps": ["1"], "evidence": ["Draft ready"]})
+            self.assertEqual(self.store.read(kind), state)
+            done = self.store.finish(kind, {**ref(state), "completed_steps": ["1"],
+                                           "evidence": ["Four days planned", "Transfers reviewed"]})
+            self.assertIn("Review connections", done["task"]["completion_evidence"][1])
+            self.assertFalse(build_view(done)["pending_verification"])
+
+    def test_requirements_survive_merges_and_change_only_by_explicit_request(self):
+        requirements = ["Daily route", "Feasible transfers"]
+        first = self.store.start("A", {**PLAN, "requirements": requirements}, activate=True, before_work=True)
+        second = self.store.update("A", {**ref(first), "steps": ["Verify combined itinerary"],
+                                        "reason": "Single pass"})
+        self.assertFalse(second["task"]["budget"]["scope_changed"])
+        self.assertEqual(briefing(second)["requirements"], requirements)
+        delta = {**ref(second), "reason": "Shorten trip", "requirements": requirements[:1]}
+        with self.assertRaisesRegex(BridgeError, "user_change"):
+            self.store.update("A", delta)
+        for evidence in (["Draft only"], ["Draft", "Draft"], ["Draft", ""]):
+            with self.assertRaises(BridgeError):
+                self.store.finish("A", {**ref(second), "completed_steps": ["1"], "evidence": evidence})
+        changed = self.store.update("A", {**delta, "user_change": "User now wants just the route"})
+        self.assertTrue(changed["task"]["budget"]["scope_changed"])
+        self.assertIsNone(briefing(changed)["time_range"])
+        self.assertEqual(briefing(changed)["requirements"], requirements[:1])
+        self.assertEqual(changed["task"]["revisions"][0]["expectation"]["requirements"], requirements)
+        self.assertIn("just the route", changed["task"]["revisions"][-1]["reason"])
+
+    def test_formatting_and_reordering_do_not_change_the_scope(self):
+        task = self.store.start("A", PLAN, activate=True)
+        state = self.store.update("A", {**ref(task), "reason": "Reorder", "steps": PLAN["steps"][::-1],
+                                        "depth": "Day  by day  "})
+        self.assertFalse(state["task"]["budget"]["scope_changed"])
+        self.assertNotIn("requirements", briefing(state))
+
+    def test_invalid_requirements_do_not_activate_a_chat(self):
+        for data in ({**QUESTION, "requirements": ["Too early"]}, {**PLAN, "requirements": [""]},
+                     {**PLAN, "requirements": ["Same", " Same "]}, {**PLAN, "requirements": []}):
+            with self.assertRaises(ValueError):
+                self.store.start("A", data, activate=True)
+        self.assertFalse(self.store.read("A")["enabled"])
 
     def test_history_is_bounded_without_losing_first_estimate(self):
         from bridge_core import MAX_REVISIONS

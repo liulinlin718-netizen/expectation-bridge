@@ -18,7 +18,8 @@ Ask Codex to open the panel in a tracked conversation. The returned URL is a pri
 The [browser demo](https://liulinlin718-netizen.github.io/expectation-bridge/?scenario=trip) accepts sample choices directly. **Use in Codex** opens an editable draft with the full skill name. It defaults to a single request. The draft stays on the page until the dialog closes. The browser uses your language preference unless the link specifies `lang=en` or `lang=zh`.
 
 - **Elapsed** counts observed execution since the plan was recorded. Known pauses are tracked separately. Time before registration is outside the clock.
-- **Remaining** is a range. The finish window uses local dates and times. When an estimate expires or execution becomes uncertain, use the copyable question to request an update if needed.
+- **Remaining** is a range. The finish window uses local dates and times. With no matching active turn, the panel shows the last estimate and its timestamp. Ask for an update in the original chat. A status check alone never restarts the timer.
+- **Verification** stays pending after the last step until the agent records evidence. A preview can be delivered while the remaining work continues.
 - **Float** requests a browser picture-in-picture window with a popup fallback. Keep the main tab open. Compact view works in the main page.
 - **Off** freezes recording and hides the panel's task. It does not cancel the underlying work or erase records. Ask to resume the same task with an updated estimate after re-enabling.
 - Learning has its own [scope and off control](../skills/expectation-bridge/references/calibration.md). Clearing a shared scope affects all consumers of its statistics.

@@ -135,7 +135,7 @@ def verify(root, executable):
             for prompt in prompts:
                 require(prompt.startswith(diagnosis["invocation"] + " "), "Unqualified plugin prompt.")
                 request(mention + prompt, 1)
-            request(diagnosis["invocation"] + " 先确认两座城市一共几天。", 1)
+            request(diagnosis["invocation"] + " 帮我规划岳阳和长沙两天游。", 1)
             request("Write an ordinary outline.", 0)
             require(not list(Path(env["EXPECTATION_BRIDGE_DATA"]).iterdir()), "Discovery created activity records.")
             setup = controller("--compact", "activate", "--host", thread="test-a")
@@ -152,14 +152,22 @@ def verify(root, executable):
             server.shutdown()
 
     require(not controller("--compact", "status", thread="test-b")["enabled"], "Discovery activated another chat.")
+    question = controller("start", thread="test-a", payload={"question": "两地合计两天，还是每城各两天？"})
+    require(question["briefing"]["action"] == "ask" and question["budget"] is None, "Premature budget.")
     started = controller("start", "--before-work", thread="test-a",
-                         payload={"scope": "One file", "outcome": "Make CLI work", "depth": "Fix and verify",
-                                  "basis": "Known reproduction", "minutes": [2, 4], "steps": ["Fix", "Verify"]})
+                         payload={"expected_revision": question["revision"], "scope": "Two days total",
+                                  "outcome": "Two-city route", "depth": "Daily route with transfer",
+                                  "basis": "Check transfer", "minutes": [2, 4], "steps": ["Route", "Check transfer"]})
     require(started["briefing"]["time_range"]["min_seconds"] == 120, "The installed runtime lost its budget.")
     require(not controller("--compact", "status", thread="test-b")["enabled"], "Recording escaped its chat.")
-    finished = controller("--brief", "finish", thread="test-a", payload={
+    merged = controller("--brief", "update", thread="test-a", payload={
         "task_id": started["task_id"], "expected_revision": started["revision"],
-        "completed_steps": ["1", "2"], "evidence": ["Synthetic CLI fixture verified"]})
+        "steps": ["Combined review"], "reason": "One pass"})
+    delivery = {"task_id": started["task_id"], "expected_revision": merged["revision"], "completed_steps": ["1"]}
+    incomplete = controller("finish", thread="test-a", payload={**delivery, "evidence": ["Route ready"]}, code=2)
+    require(incomplete["error"] == "invalid_input", "An unverified preview counted as complete.")
+    finished = controller("--brief", "finish", thread="test-a", payload={
+        **delivery, "evidence": ["Both days planned", "Transfer checked"]})
     require(finished["briefing"] is None, "Unexpected final budget announcement.")
     require(not controller("--compact", "off", thread="test-a")["enabled"], "Recording stayed enabled.")
     return {"cli": version, "version": diagnosis["version"], "prompts": len(prompts),

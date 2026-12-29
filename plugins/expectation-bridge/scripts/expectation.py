@@ -121,11 +121,11 @@ def handle_hook(store, payload):
         if active:
             context += ("An open task awaits a scope choice. Use the answer before estimating. "
                         if task.get("clarification") else
-                        "A task is open. Reconfirm activity and refresh remaining time when resuming. ")
+                        "A task is open. Status only: read --brief status. Resume with a fresh estimate only when work resumes. ")
     if name == "UserPromptSubmit" or not active:
         context += ("Handle controls and quick replies directly. Use normal intent understanding. "
-                    "Before substantive work, ask one material question or state the delivery, wait range and basis. "
-                    "If timing is unknown name the next check. ")
+                    "Reuse answers. Before work ask one material question or state delivery, total wait and basis. "
+                    "If time is unknown name the next check. A preview keeps agreed checks. ")
     context += (" Use $expectation-bridge:expectation-bridge for explicit controls." if one_off
                 else f" Skill: {skill}")
     return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": context}}
@@ -250,9 +250,10 @@ def main(argv=None):
         live = args.command in {"status", "activate", "update"}
         now = utc_now() if live else None
         if args.brief or args.compact or args.command in {"start", "update"}:
-            report.update(compact_view(state, now))
+            updating = args.command == "update"
+            report.update(compact_view(state, now, updating=updating))
             if args.brief or args.command == "start":
-                report["briefing"] = briefing(state, now)
+                report["briefing"] = briefing(state, now, updating=updating)
         else:
             report.update(build_view(state), data_dir=str(store.data_dir), storage=storage_info(store.data_dir, thread_id))
         emit(report)

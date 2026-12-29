@@ -28,7 +28,7 @@ Local SQLite contains opaque identifiers, timestamps, numeric predictions, outco
 - Fewer than 8 usable prior samples: collect; use raw estimates.
 - Then: observe candidates saved before seeing outcomes.
 - At least 10 prospective comparisons: apply only if median error improves, coverage does not fall and interval score does not worsen. Widening alone is not improvement.
-- Recent deterioration: return to observation and raw estimates.
+- Check similar sizes only after the overall comparison passes. Reuse earlier comparisons whose original midpoints are within a factor of 1.5 of this plan. With at least three, keep the raw estimate if the interval score worsens and either coverage falls or median error rises. Continue recording candidates for future comparisons.
 
 These are engineering thresholds, not statistical guarantees. The panel reports sample counts, coverage, relative interval width and interval score. Initial raw budgets remain immutable; later remaining estimates are not new samples.
 

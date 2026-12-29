@@ -61,6 +61,15 @@ def clock_values(clock, now):
     return values
 
 
+def snapshot(task, at, elapsed):
+    """An as-of estimate, never a running countdown."""
+    forecast = task.get("forecast")
+    if not forecast or task["clock"]["needs_refresh"] or elapsed >= forecast["max_seconds"]:
+        return None
+    return {"at": at, "kind": "remaining" if elapsed or task["budget"]["remaining"] else "total",
+            **{k: max(0, forecast[k] - elapsed) for k in ("min_seconds", "max_seconds")}}
+
+
 def transition(task, mode, now, reason=""):
     clock = task.get("clock")
     if not clock or clock["mode"] == "finished":
@@ -69,6 +78,15 @@ def transition(task, mode, now, reason=""):
         raise ValueError("Unknown activity mode.")
     if seconds_between(clock["at"], now) < 0 and "clock_reversed" not in clock["issues"]:
         clock["issues"].append("clock_reversed")
+    if mode in {"running", "finished"}:
+        clock.pop("last_estimate", None)
+    elif clock["mode"] == "running":
+        at = task.get("updated_at", now) if mode == "unknown" and not task.get("turn_id") else now
+        last = snapshot(task, at, clock_values(clock, at)["run_seconds"])
+        if at != now:
+            clock.update(clock_values(clock, at), at=at, mode="unknown")
+        if last:
+            clock["last_estimate"] = last
     clock.update(clock_values(clock, now), at=now, mode=mode)
     if mode == "unknown" and "unobserved_interval" not in clock["issues"]:
         clock["issues"].append("unobserved_interval")
@@ -77,13 +95,14 @@ def transition(task, mode, now, reason=""):
     clock["reason"] = reason
 
 
-def project(task, now, enabled):
+def project(task, now, enabled, observed=True):
     clock = task["clock"]
-    values = clock_values(clock, now)
+    manual = enabled and not observed and clock["mode"] == "running"
+    values = clock_values(clock, task["updated_at"] if manual else now)
     elapsed = values["run_seconds"]
     forecast = task.get("forecast")
     stale = bool(forecast and elapsed >= forecast["max_seconds"] and task["status"] not in TERMINAL)
-    ticking = enabled and clock["mode"] == "running" and task["status"] not in TERMINAL
+    ticking = enabled and not manual and clock["mode"] == "running" and task["status"] not in TERMINAL
     remaining = None
     if ticking and forecast and not stale and not clock["needs_refresh"]:
         remaining = {key: max(0, forecast[key] - elapsed) for key in ("min_seconds", "max_seconds")}
@@ -95,7 +114,11 @@ def project(task, now, enabled):
             status = clock["mode"]
         elif stale or (forecast and clock["needs_refresh"]):
             status = "forecast_stale"
-    return {"status": status, "elapsed_seconds": elapsed, "wall_seconds": max(0, seconds_between(task["started_at"], task.get("finished_at") or now)),
+        elif manual:
+            status = "recorded"
+    last = snapshot(task, task["updated_at"], elapsed) if manual else clock.get("last_estimate")
+    return {"status": status, **({"last_estimate": last} if enabled and last else {}),
+            "elapsed_seconds": elapsed, "wall_seconds": max(0, seconds_between(task["started_at"], task.get("finished_at") or now)),
             "paused_seconds": values["pause_seconds"], "unknown_seconds": values["unknown_seconds"],
             "clock_running": ticking, "clock_mode": clock["mode"], "remaining_range": remaining,
             "forecast_stale": stale, "needs_refresh": clock["needs_refresh"],
@@ -110,6 +133,12 @@ def validate_clock(clock):
         value = clock.get(key)
         if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
             raise ValueError("Invalid stored clock duration.")
+    if "last_estimate" in clock:
+        last = clock["last_estimate"]
+        seconds_between(last["at"], last["at"])
+        time_range({**last, "basis": "last known"})
+        if last["kind"] not in ("total", "remaining"):
+            raise ValueError("Invalid estimate kind.")
     if not isinstance(clock.get("needs_refresh"), bool):
         raise ValueError("Invalid clock refresh state.")
     if not isinstance(clock.get("issues"), list) or any(not isinstance(x, str) for x in clock["issues"]):
@@ -145,11 +174,16 @@ def revise(task, payload, expectation, now):
             supplied["model"] = budget["context"]["model"]
         if supplied != budget["context"]:
             raise ValueError("Keep the original budget_context for this task.")
-    if any(task["expectation"][k] != expectation[k] for k in ("outcome", "scope", "depth")):
+    changed = "user_change" in payload or any(
+        task["expectation"][k].split() != expectation[k].split() for k in ("outcome", "scope", "depth"))
+    if changed:
         budget["scope_changed"] = True
         task["clock"]["needs_refresh"] = True
+    new_budget = "budget" in payload and payload["budget"] != budget["raw"]
+    if changed or new_budget or "remaining" in payload:
+        task["clock"].pop("last_estimate", None)
     forecast = task["forecast"]
-    if "budget" in payload and payload["budget"] != budget["raw"]:
+    if new_budget:
         forecast = time_range(payload["budget"])
         budget.update(raw=forecast, remaining=None)
         task["clock"]["needs_refresh"] = forecast is None

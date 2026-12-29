@@ -32,15 +32,17 @@ def start_plan(data, *, before_work=False):
     """Do not assume an estimate was early simply because it is the first record."""
     _check_keys(data, {"task_id", "expected_revision", "title", "outcome", "scope", "depth",
                        "basis", "steps", "minutes", "category", "model", "verification",
-                       "question", "options"})
+                       "question", "options", "requirements"})
     question = data.get("question")
     reason = data.get("basis") or question
     if not question and ("minutes" not in data or "options" in data):
         raise ValueError("Supply minutes (null if unknown) for a resolved task. Only questions have options.")
-    if question and (data.get("minutes") is not None or data.get("steps")):
+    if question and (data.get("minutes") is not None or data.get("steps") or "requirements" in data):
         raise ValueError("Resolve the question before budgeting or committing steps.")
     expectation = {k: data.get(k, "") for k in ("outcome", "scope", "depth")}
-    expectation.update(evidence=[reason], unresolved=[question] if question else [])
+    expectation.update(evidence=[] if question else [expectation["scope"]], unresolved=[question] if question else [])
+    if "requirements" in data:
+        expectation["requirements"] = data["requirements"]
     return {
         "task_id": data.get("task_id", uuid4().hex[:16]),
         "title": data.get("title") or expectation["outcome"] or question,
@@ -57,7 +59,7 @@ def start_plan(data, *, before_work=False):
 def revise_plan(data, task):
     """Apply a small explicit delta without rewriting the original estimate."""
     _check_keys(data, {"task_id", "expected_revision", "reason", "done", "activity", "remaining_minutes",
-                       "steps", "scope", "depth", "outcome"})
+                       "steps", "scope", "depth", "outcome", "requirements", "user_change"})
     if not task.get("budget") or task.get("clarification"):
         raise ValueError("Use record for a legacy task, or start a resolved plan after clarification.")
     plan = task["plan"]
@@ -66,13 +68,16 @@ def revise_plan(data, task):
     elif "done" in data:
         stages = _steps([s["label"] for s in plan], data["done"])
         plan = [{**stage, "id": old["id"]} for stage, old in zip(stages, plan)]
-    expectation = {**task["expectation"], **{k: data[k] for k in ("scope", "depth", "outcome") if k in data}}
+    expectation = {**task["expectation"], **{k: data[k] for k in ("scope", "depth", "outcome", "requirements") if k in data}}
+    if "scope" in data and expectation["evidence"] == [task["expectation"]["scope"]]:
+        expectation["evidence"] = [data["scope"]]
     reason = data.get("reason")
     change = {"task_id": task["task_id"], "expected_revision": data["expected_revision"],
               "title": task["title"], "expectation": expectation, "reason": reason,
               "plan": plan, "budget": task["budget"]["raw"]}
-    if "activity" in data:
-        change["activity"] = data["activity"]
+    for key in ("activity", "user_change"):
+        if key in data:
+            change[key] = data[key]
     if "remaining_minutes" in data:
         change["remaining"] = _minutes(data["remaining_minutes"], reason)
     return change

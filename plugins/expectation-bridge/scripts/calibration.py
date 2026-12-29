@@ -95,6 +95,16 @@ class Calibration:
                   and calibrated["median_log_error"] < base["median_log_error"]
                   and calibrated["coverage"] >= base["coverage"]
                   and calibrated["interval_score"] <= base["interval_score"])
+        if usable:
+            # A pooled improvement can hide worse predictions for shorter plans.
+            size = raw["min_seconds"] + raw["max_seconds"]
+            similar = [r for r in comparisons if size / 1.5 <= r["raw_lo"] + r["raw_hi"] <= size * 1.5]
+            if len(similar) >= 3:
+                before, after = metrics(similar), metrics(similar, True)
+                if (after["interval_score"] > before["interval_score"]
+                        and (after["coverage"] < before["coverage"]
+                             or after["median_log_error"] > before["median_log_error"])):
+                    usable = False
         candidate, factor = None, 1.0
         if len(rows) >= MIN_SAMPLES:
             ratio = median(r["actual"] / ((r["raw_lo"] + r["raw_hi"]) / 2) for r in rows)

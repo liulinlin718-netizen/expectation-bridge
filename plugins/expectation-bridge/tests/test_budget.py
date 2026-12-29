@@ -43,6 +43,7 @@ class BudgetTests(unittest.TestCase):
             return self.store.finish("A", data)
 
     def test_pause_resume_remaining_and_atomic_finish(self):
+        self.store.note_event("A", "UserPromptSubmit", "bound")
         first = self.record(payload(), 0)
         waiting = payload(revision=1)
         waiting.update(activity="waiting", reason="Need a user choice")

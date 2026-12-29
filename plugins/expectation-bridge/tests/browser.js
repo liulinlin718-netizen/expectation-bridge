@@ -77,6 +77,8 @@ async page => {
   await click("start");
   await click("revise");
   await expect("remaining-time", "5–10 分钟");
+  await expect("budget-reference", "登记时未估时");
+  check("late estimate shown as initial", await get("initial-forecast").isHidden());
   await choose("clear");
   for (const [status, next] of [["积累记录", "4 个同类结果"], ["观察效果", "6 次对照"], ["已用于校准", "8–15 分钟 → 10–18 分钟"]]) {
     await click("learning");
@@ -112,6 +114,8 @@ async page => {
   await click("start");
   await click("advance");
   await expect("status-text", "进行中");
+  await expect("evidence-label", "待验收");
+  check("preview lost the agreed checks", (await get("expectation-evidence").textContent()).includes("验证页面交互"));
   await get("compact-button").click();
   check("compact view lost budget", await get("time-panel").isVisible());
   await choose("clear");

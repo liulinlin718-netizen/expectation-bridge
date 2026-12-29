@@ -30,20 +30,26 @@ def build_view(state, now=None):
         return view
     view.update(_timing(state, task, now))
     view.update(completed_steps=sum(step["status"] == "completed" for step in task["plan"]),
-                total_steps=len(task["plan"]))
+                total_steps=len(task["plan"]), pending_verification=view["enabled"] and _pending_verification(task))
     if "clock" in task:
         for key in ("id", "key", "epoch", "cohort"):
             task["budget"]["learning"].pop(key, None)
     return view
 
 
-def _timing(state, task, now):
+def _pending_verification(task):
+    return (task["status"] in {"running", "estimating"} and bool(task["plan"])
+            and all(step["status"] == "completed" for step in task["plan"]))
+
+
+def _timing(state, task, now, *, updating=False):
     """Share clock semantics without copying the plan or revision history."""
     enabled = state["enabled"]
     frozen_at = state.get("updated_at") if not enabled else None
     end = _datetime(task.get("finished_at") or frozen_at or (utc_now() if now is None else now))
     if "clock" in task:
-        return budgets.project(task, end.isoformat(), enabled)
+        bound = task.get("turn_id") and task["turn_id"] == state.get("active_turn_id")
+        return budgets.project(task, end.isoformat(), enabled, observed=updating or bound)
     # Schema 1 tasks retain the original wall clock.
     elapsed = max(0, int((end - _datetime(task["started_at"])).total_seconds()))
     forecast = task.get("forecast")
@@ -64,9 +70,11 @@ def panel_view(state, now=None):
         revisions = [{k: row[k] for k in ("at", "reason", "forecast", "revision") if k in row}
                      for row in task["revisions"]]
         task = {**task, "revisions": revisions}
+    view = build_view({**state, "task": task}, now)
+    if task:
         for key in ("turn_id", "last_record", "task_id"):
-            task.pop(key, None)
-    return build_view({**state, "task": task}, now)
+            view["task"].pop(key, None)
+    return view
 
 
 def _visible_forecast(state, task, timing):
@@ -82,7 +90,7 @@ def _visible_forecast(state, task, timing):
     return task["forecast"]
 
 
-def briefing(state, now=None):
+def briefing(state, now=None, *, updating=False):
     """Small presentation payload for normal commentary, never a completion receipt."""
     task = state.get("task")
     if not state["enabled"] or not task or task["status"] in budgets.TERMINAL:
@@ -90,7 +98,7 @@ def briefing(state, now=None):
     if task.get("clarification"):
         return {"action": "ask", **task["clarification"]}
     budget = task.get("budget", {})
-    timing = _timing(state, task, now) if now is not None else None
+    timing = _timing(state, task, now, updating=updating) if now is not None else None
     estimate = _visible_forecast(state, task, timing)
     remaining = budget.get("remaining")
     if estimate and timing:
@@ -98,22 +106,25 @@ def briefing(state, now=None):
     elif estimate and remaining:
         estimate = remaining["range"]
     learning = budget.get("learning", {})
-    revised = bool(estimate and (remaining or budget and task["forecast"] != budget.get("initial_display")))
-    source = ("revised" if revised else "calibrated" if estimate and learning.get("mode") == "applied"
-              else "original_plan")
-    return {"action": "announce", "outcome": task["expectation"]["outcome"],
-            "scope": task["expectation"]["scope"], "depth": task["expectation"]["depth"],
+    last = (timing or {}).get("last_estimate")
+    revised = remaining or (budget and task["forecast"] != budget.get("initial_display"))
+    source = "revised" if revised else "calibrated" if learning.get("mode") == "applied" else "original_plan"
+    pending = _pending_verification(task)
+    basis = task["forecast"]["basis"] if estimate or last else (task.get("revisions") or [{}])[-1].get("reason")
+    return {"action": "last_known" if last else "verify" if pending else "announce",
+            **({"last_estimate": last} if last else {}),
+            **{k: v for k, v in task["expectation"].items() if k in ("outcome", "scope", "depth", "requirements")},
             "next_step": next((s["label"] for s in task["plan"] if s["status"] != "completed"), None),
-            "time_range": estimate, "time_kind": "remaining" if remaining or now is not None else "total",
+            "time_range": estimate, "time_kind": last["kind"] if last else "remaining" if remaining or now is not None else "total",
             "estimate_timing": budget.get("estimate_timing", "unknown"),
-            "source": source, "basis": estimate.get("basis") if estimate else (task.get("revisions") or [{}])[-1].get("reason"),
+            "source": source, "basis": basis,
             "learning_reason": learning.get("reason"), "samples": learning.get("sample_count", 0)}
 
 
-def compact_view(state, now=None):
+def compact_view(state, now=None, *, updating=False):
     """Bounded acknowledgements; never serialize plans, evidence or revision history."""
     task = state.get("task") or {}
-    timing = _timing(state, task, now) if now is not None and state["enabled"] and task else None
+    timing = _timing(state, task, now, updating=updating) if now is not None and state["enabled"] and task else None
     forecast = _visible_forecast(state, task, timing)
     learning = task.get("budget", {}).get("learning", {})
     result = {"enabled": state["enabled"], "task_id": task.get("task_id"), "revision": task.get("revision", 0),
@@ -124,6 +135,8 @@ def compact_view(state, now=None):
               "samples": learning.get("sample_count", 0)}
     if timing:
         result["status"] = timing["status"]
+        if timing["status"] == "recorded":
+            result["activity"] = "unconfirmed"
     if state["enabled"] and state.get("learning", {}).get("enabled"):
         result["learning_scope"] = state["learning"]["scope"]
     if state["enabled"] and state.get("last_prompt_at"):

@@ -85,6 +85,7 @@
     if (!task) return "empty";
     if (["needs_clarification", "interrupted", "completed", "cancelled", "failed"].includes(task.status)) return task.status;
     if (view.before_work) return "ready";
+    if (view.status === "recorded") return "recorded";
     if (["waiting", "paused", "unknown"].includes(view.clock_mode)) return view.clock_mode;
     if (view.activity_state === "turn_stopped") return "turn_stopped";
     if (view.forecast_stale || (task.forecast && numeric(elapsed) && elapsed >= task.forecast.max_seconds)) return "stale";
@@ -125,6 +126,7 @@
     const status = displayStatus(view, elapsed);
     const ready = status === "ready";
     const running = status === "running";
+    const last = !lastError && view.enabled && view.last_estimate;
     const forecast = task?.forecast;
     const live = forecast && numeric(elapsed) && (ready || running);
     const estimate = live && {
@@ -134,7 +136,9 @@
     el("status-badge").dataset.status = status;
     text("status-text", status === "disabled" && !task ? t("Not enabled", "未启用") : statusNames()[status]);
     const stage = array(task?.plan).find(step => step.status === "in_progress");
-    text("current-stage", stage && (running || status === "estimating") ? t("Now · ", "正在做 · ") + stage.label : "");
+    const pending = view.pending_verification && !lastError;
+    text("current-stage", pending ? t("Steps done · verification pending", "步骤已完成 · 待验收")
+      : stage && (running || status === "estimating") ? t("Now · ", "正在做 · ") + stage.label : "");
     el("time-panel").hidden = !task || ["needs_clarification", "completed", "cancelled", "failed"].includes(task.status);
     if (!isDemo) renderAction(status);
     if (el("time-panel").hidden) {
@@ -142,10 +146,11 @@
       syncFloating();
       return;
     }
-    const changed = !!task.budget?.remaining || (forecast && task.initial_forecast &&
-      ["min_seconds", "max_seconds"].some(k => task.initial_forecast[k] !== forecast[k]));
+    const initial = initialEstimate(task);
+    const changed = !!task.budget?.remaining || (forecast && (!initial ||
+      ["min_seconds", "max_seconds"].some(k => initial[k] !== forecast[k])));
     const calibrated = task.budget?.learning?.mode === "applied" && !changed;
-    const needsTime = !forecast && (ready || status === "estimating");
+    const needsTime = !forecast && (ready || status === "estimating" || status === "recorded");
     const totalFirst = ready || needsTime;
     const finish = estimate ? finishWindow(estimate) : "";
     const panel = el("time-panel");
@@ -154,10 +159,11 @@
     panel.querySelector(".total-block").hidden = !totalFirst;
     panel.querySelector(".remaining-block").hidden = totalFirst;
     panel.querySelector(".finish-block").hidden = !finish;
-    panel.querySelector(".elapsed-block").hidden = ready;
+    panel.querySelector(".elapsed-block").hidden = ready || status === "recorded";
     text("elapsed-time", duration(elapsed, true));
     text("total-time", totalFirst && live ? rangeText(forecast) : t("Uncertain", "时间待定"));
-    text("remaining-label", running ? t("Remaining", "预计还需") : t("Next update", "下一步"));
+    text("remaining-label", last ? last.kind === "total" ? t("Recorded total", "登记时总预算") : t("Remaining at last update", "上次预计还需")
+      : running ? t("Remaining", "预计还需") : t("Next update", "下一步"));
     text("finish-label", ready ? t("If started now · local time", "现在开始，预计完成于") : t("Estimated finish · local time", "预计完成 · 本地时间"));
     text("finish-time", finish);
     const labels = {
@@ -168,7 +174,7 @@
       disconnected: t("Reconnecting", "等待重连"),
       turn_stopped: t("Turn ended", "本轮已结束")
     };
-    text("remaining-time", running && live ? rangeText(estimate) : labels[status] || t("Awaiting update", "等待确认"));
+    text("remaining-time", last ? rangeText(last) : running && live ? rangeText(estimate) : labels[status] || t("Awaiting update", "等待确认"));
     const notes = {
       waiting: task.clock?.reason || t("Reply in the original chat to continue.", "请在原对话回复后继续。"),
       paused: task.clock?.reason || t("The timer is paused.", "已暂停执行计时。"),
@@ -179,24 +185,24 @@
       unknown: t("Activity is unconfirmed. The clock is paused.", "尚未确认任务是否继续，已暂停计时。"),
       disconnected: t("Time is frozen at the last update.", "已冻结在断开前的执行时间。"),
       turn_stopped: t("The task has no confirmed result yet.", "本轮结束，尚未确认交付。"),
-      recorded: t("Plan saved. Execution has not been confirmed.", "已保存计划，尚未确认开始执行。")
+      recorded: t("Live activity unconfirmed. This estimate stays fixed.", "执行状态待确认，按最近登记显示。")
     };
-    text("time-note", notes[status] || "");
+    text("time-note", [last && clockText(last.at), notes[status]].filter(Boolean).join(" · "));
     const tag = needsTime ? t("Checking", "等待估算") : !live ? "" : changed ? t("Revised", "已重估")
       : calibrated ? t("Locally adjusted", "已用本地历史校准") : t("From plan", "来自计划");
     text("forecast-tag", tag);
-    const previous = task.initial_forecast;
-    text("budget-reference", !ready && previous && (changed || status === "stale")
-      ? t("First estimate ", "最初预计 ") + rangeText(previous) : "");
+    text("budget-reference", !ready && initial && (changed || status === "stale")
+      ? t("First estimate ", "最初预计 ") + rangeText(initial)
+      : changed && forecast && !initial ? t("No initial estimate", "登记时未估时") : "");
     panel.querySelector(".budget-label").hidden = !tag && !el("budget-reference").textContent;
     const reason = task.revisions?.at(-1)?.reason;
-    text("forecast-basis", live ? forecast.basis : needsTime ? reason && !isDemo ? reason :
+    text("forecast-basis", live || (last && forecast) ? forecast.basis : needsTime ? reason && !isDemo ? reason :
         task.expectation?.evidence?.[0] || t("Checking the plan before estimating.", "先核对任务范围再估时。") : "");
     const raw = task.budget?.initial_raw;
     text("change-note", live && calibrated && raw
       ? t("Original plan ", "原计划 ") + rangeText(raw) + t(" · comparable tasks ", " · 参考同类任务 ") + task.budget.learning.sample_count
       : "");
-    panel.querySelector(".time-info").hidden = !live && !needsTime;
+    panel.querySelector(".time-info").hidden = !live && !needsTime && !last;
     const waiting = ["waiting", "paused"].includes(view.clock_mode);
     const delta = !lastError && waiting ? Math.max(0, (Date.now() - receivedAt) / 1000) : 0;
     const waitLabel = task.clock && !ready && (waiting || view.paused_seconds)
@@ -291,7 +297,7 @@
     el("plan-list").replaceChildren(...plan.map((step, index) => {
       const row = document.createElement("li");
       row.className = "plan-step";
-      const paused = step.status === "in_progress" && (lastError || ["cancelled", "failed"].includes(task.status) || !currentView.enabled || ["waiting", "paused", "unknown"].includes(currentView.clock_mode) || task.status === "interrupted" || currentView.activity_state === "turn_stopped");
+      const paused = step.status === "in_progress" && (lastError || currentView.status === "recorded" || ["cancelled", "failed"].includes(task.status) || !currentView.enabled || ["waiting", "paused", "unknown"].includes(currentView.clock_mode) || task.status === "interrupted" || currentView.activity_state === "turn_stopped");
       row.dataset.status = paused ? "paused" : step.status;
       const icon = document.createElement("span");
       icon.className = "step-icon";
@@ -303,10 +309,15 @@
       const state = document.createElement("span");
       state.className = "step-state";
       state.textContent = paused && ["cancelled", "failed"].includes(task.status) ? statusNames()[task.status]
+        : paused && currentView.status === "recorded" ? t("Recorded", "已登记")
         : paused ? (!currentView.enabled ? t("Turned off", "已停用") : task.status === "interrupted" ? t("Interrupted", "已中断") : t("Paused", "待续")) : stepNames()[step.status] || t("Awaiting update", "待更新");
       row.append(icon, label, state);
       return row;
     }));
+  }
+
+  function initialEstimate(task) {
+    return task?.budget && "initial_display" in task.budget ? task.budget.initial_display : task?.initial_forecast;
   }
 
   function renderRevisions(task) {
@@ -314,7 +325,7 @@
     const latest = revisions[revisions.length - 1];
     text("revision-number", task && task.revision ? t(`Revision ${task.revision}`, `版本 ${task.revision}`) : t("No revisions yet", "尚无修订"));
     text("revision-reason", latest && latest.reason || task && task.reason || t("When something changes, explain why and update expectations.", "有实质变化时，说明原因并更新预期。"));
-    const initial = task && task.initial_forecast;
+    const initial = initialEstimate(task);
     el("initial-forecast").hidden = !initial;
     text("initial-forecast", initial ? t(`First estimate: ${rangeText(initial)} · original preserved`, `首次预计 ${rangeText(initial)} · 保留初始记录`) : "");
     el("revision-history-details").hidden = revisions.length < 2;
@@ -347,7 +358,10 @@
     el("task-outcome").hidden = !!task && (task.title === outcome || !outcome);
     text("task-scope", expectation.scope || t("Not recorded yet", "尚未记录"));
     text("task-depth", expectation.depth || t("Not recorded yet", "尚未记录"));
-    const evidence = array(expectation.evidence);
+    const evidence = array(expectation.requirements || expectation.evidence);
+    const pending = expectation.requirements && !stopped && task.status !== "completed";
+    text("evidence-label", pending ? t("To verify", "待验收") : expectation.requirements
+      ? t("Agreed requirements", "约定的交付要求") : t("Why these expectations?", "查看预期依据"));
     renderList(el("expectation-evidence"), evidence);
     text("evidence-count", evidence.length ? t(`· ${evidence.length}`, `· ${evidence.length} 条`) : t("· none yet", "· 尚未记录"));
     const clarification = task && task.clarification;
@@ -626,6 +640,7 @@
     const task = currentView.task;
     const expectation = task.expectation || {};
     const status = statusNames()[displayStatus(currentView, elapsedNow())];
+    const initial = initialEstimate(task);
     const lines = [
       `# ${t("Task record", "任务记录")}: ${task.title}`, "", ...(isDemo ? [t("This is sample data from an interactive demo. No real task was executed.", "这是交互演示的示例数据，未执行真实任务。"), ""] : []), `${t("Exported", "导出时间")}: ${new Date().toLocaleString(window.BridgeLanguage.locale)}`, "",
       `${t("Status", "状态")}: ${status}`, "", `## ${t("Expectations", "预期")}`, "",
@@ -633,13 +648,13 @@
       `- ${t("Scope", "工作范围")}: ${expectation.scope || t("Not recorded yet", "尚未记录")}`,
       `- ${t("Depth of work", "完成深度")}: ${expectation.depth || t("Not recorded yet", "尚未记录")}`, "",
       `## ${t("Time record", "时间记录")}`, "",
-      `- ${t("First total estimate", "首次预计总时长")}: ${task.initial_forecast ? rangeText(task.initial_forecast) : t("No estimate yet", "尚无预测")}`,
+      `- ${t("First total estimate", "首次预计总时长")}: ${initial ? rangeText(initial) : t("No initial estimate", "登记时未估时")}`,
       `- ${t("Latest total estimate", "最新预计总时长")}: ${task.forecast ? rangeText(task.forecast) : t("No estimate yet", "尚无预测")}`,
       `- ${t("Elapsed", "已记录时间")}: ${duration(elapsedNow(), true)} (${task.clock ? t("since plan record, known pauses excluded", "从计划登记起，已知等待另计") : t("since first record, including waiting; earlier time excluded", "从首次登记起，包含等待；此前耗时未计入")})`,
       `- ${t("Learning", "学习状态")}: ${el("learning-status").textContent} · ${el("learning-detail").textContent}`,
       `- ${t("Estimate basis", "估算依据")}: ${task.forecast && task.forecast.basis || t("Not recorded yet", "尚未记录")}`, "",
-      `## ${t("Original plan", "原计划阶段")}`, "", ...array(task.plan).map((step) => `- [${step.status === "completed" ? "x" : " "}] ${step.label} (${stepNames()[step.status] || t("Awaiting update", "待更新")})`), "",
-      `## ${t("Expectation evidence", "预期依据")}`, "", ...array(expectation.evidence).map((item) => `- ${valueText(item)}`), "",
+      `## ${t("Current plan", "当前计划阶段")}`, "", ...array(task.plan).map((step) => `- [${step.status === "completed" ? "x" : " "}] ${step.label} (${stepNames()[step.status] || t("Awaiting update", "待更新")})`), "",
+      `## ${el("evidence-label").textContent}`, "", ...array(expectation.requirements || expectation.evidence).map((item) => `- ${valueText(item)}`), "",
       `## ${t("Revision history", "修订记录")}`, "", ...array(task.revisions).map((revision) => `- ${clockText(revision.updated_at || revision.recorded_at || revision.at || revision.created_at)} ${revision.reason || t("Record updated", "记录更新")}${revision.forecast ? `; ${t("estimated total", "预计总时长")} ${rangeText(revision.forecast)}` : ""}`), ""
     ];
     if (task.clarification || array(expectation.unresolved).length) {

@@ -101,6 +101,11 @@ def validate_record(payload):
         "evidence": _strings(expectation.get("evidence", []), "expectation.evidence"),
         "unresolved": _strings(expectation.get("unresolved", []), "expectation.unresolved"),
     }
+    if "requirements" in payload["expectation"]:
+        requirements = _strings(payload["expectation"]["requirements"], "requirements", True)
+        if len(set(requirements)) != len(requirements):
+            raise BridgeError("List each requirement once.")
+        expectation["requirements"] = requirements
     clarification = payload.get("clarification")
     if clarification is not None:
         if not isinstance(clarification, dict):

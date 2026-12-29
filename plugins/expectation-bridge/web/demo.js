@@ -155,7 +155,7 @@ window.ExpectationDemo = {
       const task = view.task;
       task.updated_at = now();
       task.revision += 1;
-      if (!task.initial_forecast && task.forecast) task.initial_forecast = { ...task.forecast };
+      if (!started && !task.initial_forecast && task.forecast) task.initial_forecast = { ...task.forecast };
       task.revisions.push({ revision: task.revision, at: task.updated_at, reason, forecast: task.forecast && { ...task.forecast } });
       view.activity_state = task.status === "completed" ? "completed" : task.status === "interrupted" ? "interrupted" : "active";
       show();
@@ -197,8 +197,9 @@ window.ExpectationDemo = {
       } else if (scenario === "preview") {
         Object.assign(task, { title: pair("Show a preview first", "先看页面效果"), plan: plan([pair("Show the current page preview", "展示已有页面预览"), pair("Complete interactions and content", "补齐交互与内容"), pair("Finish relevant verification", "完成相关验证")]) });
         Object.assign(task.expectation, { outcome: pair("Show a preview, then continue the agreed delivery", "先展示预览，再继续原定页面交付"), scope: pair("The originally agreed page scope", "原定页面范围保持不变"), depth: pair("Preview first, then finish interactions and verification", "先提供预览，后续仍需完成交互和验证"), evidence: [pair("Previously agreed: finish the page and verify its interactions.", "先前已确认：完成页面并验证相关交互。"), prompt] });
+        task.expectation.requirements = [pair("Working page", "可用的页面"), pair("Verified interactions", "验证页面交互")];
+        task.forecast = { min_seconds: 360, max_seconds: 720, basis: pair("Includes the preview, interaction fixes and checks.", "包括展示预览、补齐交互和检查页面。") };
       }
-      if (scenario === "preview") task.forecast = { min_seconds: 360, max_seconds: 720, basis: pair("Includes the preview, interaction fixes and checks.", "包括展示预览、补齐交互和检查页面。") };
       if (scenario === "unknown") task.expectation.evidence.unshift(pair("First check the payment paths and existing tests.", "下一步先检查支付链路与现有测试。"));
       task.clock = { mode: "waiting", needs_refresh: false, reason: "" };
       task.budget = { estimate_timing: "before_work", initial_raw: task.forecast && { ...task.forecast }, learning: { mode: "off", sample_count: 0 } };
@@ -272,7 +273,9 @@ window.ExpectationDemo = {
         task.finished_at = now();
         explanation = pair("Verification is complete. Reset to replay the example.", "验证完成，点击重置可再次体验。");
         task.clock.mode = "finished";
-        task.completion_evidence = [pair("Sample acceptance: all in-scope stages completed and verification results submitted.", "演示验收：当前范围内的步骤均已完成，并提交相应验证结果。")];
+        task.completion_evidence = scenario === "preview"
+          ? [pair("The page opens with the agreed content.", "页面能打开并展示约定内容。"), pair("The buttons and form passed interaction checks.", "按钮和表单交互已验证。")]
+          : task.plan.map(item => pair("Checked · " + item.label.en, "已核对 · " + item.label.zh));
       }
       revise(next ? pair(`Sample milestone completed: ${step.label.en}`, `演示里程碑完成：${step.label.zh}`) : pair("Sample verification submitted; completion confirmed", "演示验收结果已提交，确认完成"));
     };
@@ -288,7 +291,9 @@ window.ExpectationDemo = {
       view.task.budget.remaining = { range: { min_seconds: 300, max_seconds: 600 } };
       view.task.status = "running";
       view.task.clock.needs_refresh = false;
-      explanation = pair("New findings changed the budget. Keep the original estimate for comparison.", "发现额外的验证工作，已更新剩余预算并保留首次估计。");
+      explanation = view.task.initial_forecast
+        ? pair("The estimate changed. The original range remains available.", "已更新剩余预算，保留原估计供对照。")
+        : pair("The first estimate follows the investigation.", "排查后首次给出剩余时间。");
       revise(pair("An additional check needs 5–10 more minutes.", "发现额外验证工作，预计还需 5–10 分钟。"));
     };
     el("demo-interrupt").onclick = () => {

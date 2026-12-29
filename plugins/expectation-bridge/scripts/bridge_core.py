@@ -271,12 +271,16 @@ class Store:
         if not same and any(item["task_id"] == data["task_id"] for item in state.get("history", [])):
             raise ConflictError("This task_id was archived; use a new task_id for follow-up work.")
         if not same and old:
+            if old.get("budget") and old["status"] not in budgets.TERMINAL | {"needs_clarification"}:
+                raise ConflictError("Update or close the open task before replacing it.")
             if old["status"] in budgets.TERMINAL and old.get("budget"):
                 self._sync_learning(state)
                 state.pop("learning_warning", None)
             old["archived_at"] = utc_now()
             state["history"] = (state.get("history", []) + [old])[-MAX_HISTORY:]
         now = utc_now()
+        if same and modern and data["clarification"] and not old.get("clarification"):
+            raise BridgeError("Keep the active task and use activity=waiting for a new question.")
         if modern and same and "clock" not in old:
             raise BridgeError("Legacy tasks retain their original clock; use forecast until this task finishes.")
         if same and "clock" in old and not modern:
@@ -296,6 +300,10 @@ class Store:
             "timing_basis": "first_record",
         }
         reason = data.pop("reason")
+        if "user_change" in payload:
+            if not (same and modern):
+                raise BridgeError("user_change requires an existing budgeted task.")
+            reason = _text(payload["user_change"], "user_change") + " · " + reason
         if modern:
             if not same:
                 if "budget" not in payload:
@@ -310,12 +318,14 @@ class Store:
                 task["budget"] = budgets.initial(now, raw, ctx, learning, timing)
                 data["forecast"] = copy.deepcopy(task["budget"]["initial_display"])
             else:
+                self._keep_requirements(task, data, "user_change" in payload)
                 try:
                     data["forecast"] = budgets.revise(task, payload, data["expectation"], now)
                 except ValueError as exc:
                     raise BridgeError(str(exc)) from exc
             activity = "waiting" if data["clarification"] else payload.get("activity")
             if activity:
+                task["forecast"] = data["forecast"]
                 budgets.transition(task, activity, now, reason)
             if task["clock"]["mode"] != "running":
                 task["clock"]["needs_refresh"] = True
@@ -328,7 +338,7 @@ class Store:
         task["turn_id"] = state.get("active_turn_id")
         task["status"] = ("needs_clarification" if not expectation_clear(task["expectation"], task["clarification"])
                           else "estimating" if task["forecast"] is None else "running")
-        if task["initial_forecast"] is None and task["forecast"] is not None:
+        if (not same or not modern) and task["initial_forecast"] is None and task["forecast"] is not None:
             task["initial_forecast"] = copy.deepcopy(task["forecast"])
         task["revisions"].append({"revision": task["revision"], "at": now, "reason": reason,
                                   "forecast": copy.deepcopy(task["forecast"]),
@@ -341,6 +351,21 @@ class Store:
         if not same:
             self._sync_learning(state)
         return state
+
+    @staticmethod
+    def _keep_requirements(task, data, user_change):
+        """Keep agreed deliverables independent of steps, including older plans."""
+        agreed = task["expectation"].get("requirements")
+        current = data["expectation"]
+        if not user_change and "requirements" in current and current["requirements"] != agreed:
+            raise BridgeError("Changing requirements needs a user_change describing the user's decision.")
+        if agreed:
+            current.setdefault("requirements", agreed)
+        elif not user_change:
+            # Without explicit requirements a rewrite must still account for omitted steps.
+            labels = dict.fromkeys(step["label"] for step in task["plan"])
+            if labels.keys() - {step["label"] for step in data["plan"]}:
+                current["requirements"] = list(labels)
 
     def _predict(self, state, task_id, raw, ctx, now, timing):
         if not state.get("learning", {}).get("enabled"):
@@ -372,6 +397,11 @@ class Store:
                 raise ConflictError("Closed tasks are immutable; use a new task_id.")
             if not expectation_clear(task["expectation"], task["clarification"]):
                 raise BridgeError("Resolve expectations before completion.")
+            requirements = task["expectation"].get("requirements")
+            if requirements:
+                if len(evidence) != len(requirements) or len(set(evidence)) != len(evidence):
+                    raise BridgeError("Give distinct evidence for each requirement in order. Check --brief status.")
+                evidence = [f"{item} — {proof}" for item, proof in zip(requirements, evidence)]
             final_plan = task["plan"]
             if "completed_steps" in payload:
                 if "plan" in payload or payload["completed_steps"] != [s["id"] for s in final_plan]:
@@ -471,7 +501,7 @@ class Store:
                 if turn_id and isinstance(model, str) and model.strip() and len(model) <= 128:
                     state["observed_model"] = model.strip()
                     if (task and task.get("budget") and task["status"] not in budgets.TERMINAL
-                            and task["budget"]["context"]["model"] != model.strip()
+                            and task["budget"]["context"]["model"] not in ("unknown", model.strip())
                             and "model_changed" not in task["clock"]["issues"]):
                         task["clock"]["issues"].append("model_changed")
             bound_task = (task and task["status"] not in budgets.TERMINAL and turn_id is not None

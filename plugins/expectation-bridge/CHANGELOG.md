@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- Clarify only decisions that change the outcome or wait. Use the existing plan for a total range, or name the next check when timing is uncertain.
+- Preserve the agreed deliverables through merged and reordered steps. Require matching evidence on tracked work and keep explicit scope changes out of learning.
+- Show the last known estimate and its timestamp when activity is unconfirmed. Never turn a later estimate into a pre-work prediction.
+- Keep the original estimate when similar tasks show that the pooled correction would be harmful. No new storage, background process or model call.
+
 ## 0.7.0
 
 - Separate manual use, chat tracking, prompt readiness, observed prompt events and optional learning in setup checks. Avoid duplicate reminders on explicit skill calls.
