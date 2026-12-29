@@ -4,6 +4,7 @@
 
 - Fix a Windows race when several requests start tracking the same conversation for the first time. Acquiring the lock leaves both empty and existing lock files untouched.
 - Synchronize competing starts in the regression test and verify that the saved task belongs to the sole successful caller.
+- Avoid rewriting identical learning samples on status checks while preserving recovery after a missed write.
 
 ## 0.6.0
 

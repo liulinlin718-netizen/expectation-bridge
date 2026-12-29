@@ -135,14 +135,17 @@ class Calibration:
         with self.connect() as db:
             if self.epoch(db, settings["key"]) != learning.get("epoch"):
                 return  # Clearing a scope cannot be undone by a delayed completion.
-            db.execute("""INSERT INTO samples VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            changed = db.execute("""INSERT INTO samples VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(id) DO UPDATE SET finished=excluded.finished, actual=excluded.actual,
                     paused=excluded.paused, status=excluded.status, reason=excluded.reason
-                WHERE samples.finished IS NULL""",
+                WHERE samples.finished IS NULL
+                  AND (excluded.finished IS NOT NULL OR samples.paused IS NOT excluded.paused
+                    OR samples.status IS NOT excluded.status OR samples.reason IS NOT excluded.reason)""",
                 (learning["id"], learning["key"], learning["epoch"], learning["cohort"], budget["issued_at"],
                  task.get("finished_at"), *bounds(raw), *bounds(candidate), *bounds(shown), actual,
                  task["clock"]["pause_seconds"], status, reason, VERSION))
-            db.execute("DELETE FROM samples WHERE id IN (SELECT id FROM samples ORDER BY issued DESC, id DESC LIMIT -1 OFFSET ?)", (MAX_SAMPLES,))
+            if changed.rowcount:
+                db.execute("DELETE FROM samples WHERE id IN (SELECT id FROM samples ORDER BY issued DESC, id DESC LIMIT -1 OFFSET ?)", (MAX_SAMPLES,))
 
     def summary(self, settings):
         if not settings.get("enabled"):

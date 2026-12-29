@@ -233,6 +233,15 @@ class LearningTests(unittest.TestCase):
             self.assertEqual(self.store.learning("A")["mode"], "off")
             self.store.read("A", reconcile_learning=True)
 
+    def test_repeated_status_does_not_rewrite_an_unchanged_sample(self):
+        with patch("bridge_core.utc_now", return_value=moment(0)):
+            self.store.record("A", payload())
+        with self.cal.connect(readonly=True) as db:
+            version = db.execute("PRAGMA data_version").fetchone()[0]
+            self.store.read("A", reconcile_learning=True)
+            self.assertEqual(db.execute("PRAGMA data_version").fetchone()[0], version)
+        self.assertEqual(self.store.learning("A")["counts"], {"pending": 1})
+
     def test_explicit_status_repairs_a_missed_statistics_write(self):
         with patch("calibration.Calibration.sync", side_effect=OSError("Busy storage")):
             _, done = self.run_task(0)
