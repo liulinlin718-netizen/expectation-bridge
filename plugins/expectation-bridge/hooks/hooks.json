@@ -1,8 +1,8 @@
 {
   "hooks": {
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 3}]}],
-    "PostToolUse": [{"matcher": "^update_plan$", "hooks": [{"type": "command", "command": "python -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 3}]}],
-    "Stop": [{"hooks": [{"type": "command", "command": "python -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 3}]}],
-    "Interrupt": [{"hooks": [{"type": "command", "command": "python -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 1}]}]
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 3}]}],
+    "PostToolUse": [{"matcher": "^update_plan$", "hooks": [{"type": "command", "command": "python -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 3}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "python -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 3}]}],
+    "Interrupt": [{"hooks": [{"type": "command", "command": "python -I -B -c \"import os,runpy;runpy.run_path(os.path.join(os.environ['PLUGIN_ROOT'],'scripts','expectation.py'),run_name='__main__')\" hook", "timeout": 1}]}]
   }
 }

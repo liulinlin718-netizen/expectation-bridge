@@ -1,7 +1,7 @@
 {
   "name": "expectation-bridge",
-  "version": "0.5.0",
-  "description": "Agree on what done means: opt-in task scope, honest time estimates and visible revisions for Codex.",
+  "version": "0.6.0",
+  "description": "Clarify scope or share a reasoned time range before work starts, with an optional local timeline and learning.",
   "license": "MIT",
   "author": {
     "name": "Expectation Bridge contributors"
@@ -10,14 +10,14 @@
   "interface": {
     "displayName": "Expectation Bridge · 预期桥",
     "shortDescription": "Know the delivery and expected wait before work starts.",
-    "longDescription": "Align scope and depth, clarify material uncertainty, and announce a time budget during the original task plan. Track meaningful changes while work runs. Optional local learning improves future pre-work estimates without extra model calls. Recording is enabled per conversation; the plugin can be disabled in Codex.",
+    "longDescription": "Ask about choices that change the deliverable, or share a time range from the original plan before starting. Track changes in a local panel. Enable recording per conversation and choose separately whether to learn from observed results.",
     "developerName": "Expectation Bridge contributors",
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "$expectation-bridge Enable expectation alignment for this conversation.",
-      "$expectation-bridge Turn off expectation alignment.",
-      "$expectation-bridge Show status."
+      "$expectation-bridge:expectation-bridge Enable alignment in this chat. Clarify scope or share an estimate before starting.",
+      "$expectation-bridge:expectation-bridge Show status for this chat.",
+      "$expectation-bridge:expectation-bridge Turn off alignment in this chat."
     ]
   }
 }

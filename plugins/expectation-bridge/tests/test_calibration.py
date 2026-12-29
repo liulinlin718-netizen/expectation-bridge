@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from test_budget import payload, moment
-from bridge_core import Store
+from bridge_core import BridgeError, Store
 from calibration import Calibration, digest, MAX_SAMPLES
 from budget import TIMING_BASIS
 
@@ -116,8 +116,13 @@ class LearningTests(unittest.TestCase):
     def test_model_change_has_no_compatible_samples(self):
         self.run_task(0)
         settings = self.store.read("A")["learning"]
-        data = payload(); data["budget_context"]["model"] = "another-model"
-        result = self.cal.predict(settings, "next", "A", data["budget"], data["budget_context"], moment(2000), TIMING_BASIS)
+        data = payload()
+        control = self.cal.predict(settings, "same", "A", data["budget"], data["budget_context"],
+                                   moment(2000), TIMING_BASIS, "before_work")
+        self.assertEqual(control["sample_count"], 1)
+        data["budget_context"]["model"] = "another-model"
+        result = self.cal.predict(settings, "next", "A", data["budget"], data["budget_context"],
+                                  moment(2000), TIMING_BASIS, "before_work")
         self.assertEqual(result["sample_count"], 0)
 
     def test_database_contains_only_statistics_not_task_text(self):
@@ -162,8 +167,45 @@ class LearningTests(unittest.TestCase):
         self.run_task(10)
         settings = self.store.read("A")["learning"]
         data = payload()
-        result = self.cal.predict(settings, "earlier", "A", data["budget"], data["budget_context"], moment(100), TIMING_BASIS)
+        control = self.cal.predict(settings, "later", "A", data["budget"], data["budget_context"],
+                                   moment(22000), TIMING_BASIS, "before_work")
+        self.assertEqual(control["sample_count"], 1)
+        result = self.cal.predict(settings, "earlier", "A", data["budget"], data["budget_context"],
+                                  moment(100), TIMING_BASIS, "before_work")
         self.assertEqual(result["sample_count"], 0)
+
+    def test_scope_switch_cannot_retroactively_resume_a_live_sample(self):
+        data = payload()
+        self.store.record("A", data)
+        self.store.learning("A", "off")
+        self.store.learning("A", "thread")
+        self.store.finish("A", {"task_id": "task", "expected_revision": 1, "timing_complete": True,
+                                "completed_steps": [s["id"] for s in data["plan"]], "evidence": ["Verified"]})
+        self.assertEqual(self.store.learning("A")["exclusions"], {"learning_stopped": 1})
+        self.assertIsNone(self.rows()[0]["actual"])
+
+    def test_disabled_opt_out_persists_and_clear_does_not_access_the_database(self):
+        self.store.disable("A")
+        with patch("calibration.Calibration.connect", side_effect=AssertionError("No access")):
+            with self.assertRaises(BridgeError):
+                self.store.learning("A", clear=True)
+            self.store.learning("A", "off")
+            self.store.activate("A")
+            self.assertEqual(self.store.learning("A")["mode"], "off")
+
+    def test_scope_questions_are_not_pending_learning_tasks(self):
+        self.store.start("A", {"question": "Which cities?"})
+        self.assertEqual(self.store.learning("A")["counts"], {})
+        self.assertFalse(self.cal.path.exists())
+
+    def test_extreme_calibration_is_bounded_in_both_directions(self):
+        for index in range(9):
+            initial, _ = self.run_task(index * 100, actual=30000)
+        self.assertEqual(initial["task"]["budget"]["learning"]["factor"], 2.0)
+        self.store.learning("A", clear=True)
+        for index in range(9, 18):
+            initial, _ = self.run_task(index, actual=2)
+        self.assertEqual(initial["task"]["budget"]["learning"]["factor"], .5)
 
     def test_negative_shadow_results_keep_raw_estimate(self):
         # Establish a historical 2x bias, then introduce a faster environment in

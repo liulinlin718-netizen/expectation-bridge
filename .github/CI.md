@@ -1,11 +1,7 @@
 # Continuous integration
 
-The workflow runs from `plugins/expectation-bridge/` in the exported public repository. It checks Ubuntu and Windows with Python 3.10 and 3.14, runs the standard-library test suite, checks dashboard JavaScript syntax with Node.js 24, and builds the plugin ZIP, SHA-256 checksum, and offline HTML demo.
+The workflow runs from `plugins/expectation-bridge` with read-only repository permission. Ubuntu and Windows run Python 3.10 and 3.14 against the standard-library tests, JavaScript syntax checks, generated marketplace checks and package builds.
 
-Only the Ubuntu / Python 3.14 job uploads build artifacts. A successful build does not create a GitHub release or publish the plugin.
+The Ubuntu 3.14 job additionally checks a pinned Codex CLI with a disposable local fixture and runs the browser scenarios against the exact downloadable HTML. Only this job uploads build artifacts. No production credentials or model provider are needed.
 
-## Coverage limits
-
-Installer integration tests that require the official `plugin-creator` helpers skip automatically when those helpers are unavailable, including on normal GitHub-hosted runners. The helpers are not bundled or downloaded by CI; review the verbose test output for skips. Core, hook, dashboard, packaging, and helper-independent installer tests still run.
-
-CI does not run the Codex desktop app, install the plugin into a real user profile, verify native lifecycle-hook delivery, or render the dashboard in a browser. JavaScript syntax checks do not establish browser behavior. Those checks need a separate local validation with Codex and a browser.
+These checks validate skill delivery and controller behavior. They do not grant hook trust, prove a model's judgment, or measure real-world forecast accuracy. Use the [release checklist](../plugins/expectation-bridge/docs/RELEASE_CHECKS.md) for manual checks.

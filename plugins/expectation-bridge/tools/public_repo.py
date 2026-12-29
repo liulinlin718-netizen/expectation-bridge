@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
-"""Export a clean native marketplace repository using the official scaffold."""
+"""Export a clean native marketplace repository using the documented plugin layout."""
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
 import shutil
 import sys
-import zipfile
+from tempfile import TemporaryDirectory
 
-from distribution import DistributionError, PLUGIN_NAME, release_files, safe_path
-from install import helper, locate_skill
+from distribution import (
+    DistributionError, PLUGIN_NAME, archive_files, json_bytes, marketplace_data,
+    marketplace_entry, release_files, safe_path,
+)
 from package import build_demo
 
 SOURCE_FILES = (
     ".gitignore", "tools/public_repo.py", "tests/test_core.py", "tests/test_hooks.py",
     "tests/test_dashboard.py", "tests/test_distribution.py", "tests/test_public_repo.py", "tests/test_persistence.py",
     "tests/test_budget.py", "tests/test_calibration.py", "tests/test_startup.py",
+    "tests/browser.js", "tests/test_host.py", "tests/test_workflow.py", "tools/check_codex.py",
 )
 ROOT_FILES = (
     ".github/workflows/ci.yml", ".github/ISSUE_TEMPLATE/bug_report.yml",
@@ -28,11 +30,18 @@ ROOT_FILES = (
 
 
 def rebase_links(markdown: str) -> str:
-    return re.sub(r"(\]\()(?!(?:[A-Za-z][\w+.-]*:|#|/))([^\s)]+)(\))",
-                  rf"\1plugins/{PLUGIN_NAME}/\2\3", markdown)
+    root_docs = {"README.md", "README.zh-CN.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE"}
+
+    def rewrite(match):
+        ref = match[1]
+        if ref.split("#", 1)[0] in root_docs or re.match(r"[\w+.-]+:|#|/", ref):
+            return match[0]
+        return f"](plugins/{PLUGIN_NAME}/{ref})"
+
+    return re.sub(r"\]\(([^\s)]+)\)", rewrite, markdown)
 
 
-def export_repository(source: Path, output: Path, skill: Path) -> dict:
+def export_repository(source: Path, output: Path) -> dict:
     source, output = source.absolute(), output.absolute()
     files = release_files(source) + list(SOURCE_FILES)
     repository = source if (source / ".github").is_dir() else source.parents[1]
@@ -46,10 +55,10 @@ def export_repository(source: Path, output: Path, skill: Path) -> dict:
     if output.exists() and any(output.iterdir()):
         raise DistributionError("Output must be empty; choose another directory to preserve existing work.")
     marketplace = output / ".agents/plugins/marketplace.json"
-    # A separate public marketplace avoids colliding with the existing personal one.
-    helper(skill, "create_basic_plugin.py", PLUGIN_NAME, "--path", output / "plugins",
-           "--with-marketplace", "--marketplace-path", marketplace,
-           "--marketplace-name", PLUGIN_NAME)
+    data = marketplace_data(PLUGIN_NAME)
+    data["plugins"].append(marketplace_entry())
+    marketplace.parent.mkdir(parents=True)
+    marketplace.write_bytes(json_bytes(data))
     plugin = output / "plugins" / PLUGIN_NAME
     written = [".agents/plugins/marketplace.json"]
     for relative in files:
@@ -73,25 +82,43 @@ def export_repository(source: Path, output: Path, skill: Path) -> dict:
     written.extend(("docs/index.html", "docs/.nojekyll"))
     manifest = json.loads((plugin / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
     archive = safe_path(output.parent, f"{PLUGIN_NAME}-{manifest['version']}-source.zip")
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
-        for relative in sorted(written):
-            info = zipfile.ZipInfo(f"{PLUGIN_NAME}/{relative}", date_time=(2020, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o100644 << 16
-            bundle.writestr(info, (output / relative).read_bytes())
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    safe_path(output.parent, archive.name + ".sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
-    return {"repository": str(output), "archive": str(archive), "files": len(written), "sha256": digest}
+    return {"repository": str(output), **archive_files(output, written, archive)}
+
+
+def check_repository(source: Path) -> dict:
+    """Detect stale generated root documents, marketplace metadata or Pages output."""
+    source = source.resolve()
+    if source.name != PLUGIN_NAME or source.parent.name != "plugins":
+        raise DistributionError("Run --check in the exported marketplace's plugins/expectation-bridge directory.")
+    root = source.parents[1]
+    with TemporaryDirectory() as work:
+        export = Path(work) / "repository"
+        export_repository(source, export)
+        stale = []
+        for file in export.rglob("*"):
+            if not file.is_file():
+                continue
+            relative = file.relative_to(export)
+            if relative.parts[0] == "plugins":
+                continue
+            target = safe_path(root, relative.as_posix())
+            if not target.is_file() or target.read_text(encoding="utf-8") != file.read_text(encoding="utf-8"):
+                stale.append(relative.as_posix())
+        if stale:
+            raise DistributionError("Regenerate public files: " + ", ".join(sorted(stale)))
+    return {"public_files": "current"}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--skill-root", type=Path)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--output", type=Path)
+    action.add_argument("--check", action="store_true", help="Verify generated files in the public checkout")
     args = parser.parse_args()
     try:
-        print(json.dumps(export_repository(args.source, args.output, locate_skill(args.skill_root))))
+        report = check_repository(args.source) if args.check else export_repository(args.source, args.output)
+        print(json.dumps(report))
         return 0
     except (OSError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}), file=sys.stderr)

@@ -49,6 +49,63 @@ class HookTests(unittest.TestCase):
             self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
         self.assertFalse(self.path.exists())
 
+    def test_native_hooks_only_follow_a_known_root_and_matching_turn(self):
+        root = "01234567-89ab-7cde-8000-0123456789ab"
+        self.store.activate(root)
+        event = {"hook_event_name": "UserPromptSubmit", "session_id": root, "turn_id": "turn-1",
+                 "model": "fixture", "transcript_path": f"/sessions/rollout-2026-01-01T10-11-12-{root}.jsonl"}
+        with patch.dict(os.environ, self.env, clear=True):
+            self.assertIsNone(handle_hook(self.store, {**event, "hook_event_name": "Stop"}))
+            for extra in ({"agent_id": "child"}, {"agent_type": "worker"},
+                          {"agent_id": "child", "thread_id": root},
+                          {"agent_transcript_path": "child.jsonl"}):
+                self.assertIsNone(handle_hook(self.store, {**event, **extra}))
+            self.assertEqual(self.store.read(root)["events"], [])
+            result = handle_hook(self.store, event)
+            self.assertIn("additionalContext", result["hookSpecificOutput"])
+            self.assertEqual(self.store.read(root)["observed_model"], "fixture")
+            self.assertIsNone(handle_hook(self.store, event))
+            plan = {**event, "hook_event_name": "PostToolUse", "tool_name": "update_plan"}
+            self.assertIsNone(handle_hook(self.store, {**plan, "turn_id": "child"}))
+            self.assertIsNotNone(handle_hook(self.store, plan))
+            handle_hook(self.store, {**event, "hook_event_name": "Stop"})
+            self.assertIsNone(handle_hook(self.store, {**plan, "tool_use_id": "late"}))
+            self.assertEqual([e["name"] for e in self.store.read(root)["events"]],
+                             ["UserPromptSubmit", "PostToolUse", "Stop"])
+            self.store.disable(root)
+            self.assertIsNone(handle_hook(self.store, {**event, "turn_id": "turn-2"}))
+
+    def test_session_id_alone_never_matches_an_active_chat(self):
+        root = "01234567-89ab-7cde-8000-0123456789ab"
+        before = self.store.activate(root)
+        payload = {"hook_event_name": "UserPromptSubmit", "session_id": root, "turn_id": "turn-1"}
+        for extra in ({}, {"transcript_path": None}, {"transcript_path": f"other-{root}.jsonl"},
+                      {"transcript_path": f"rollout-prefix-{root}.jsonl.tmp"},
+                      {"transcript_path": f"rollout-prefix-{root}.jsonl", "turn_id": None},
+                      {"transcript_path": "rollout-prefix-01234567-89ab-7cde-8000-0123456789ac.jsonl"}):
+            result = self.hook({**payload, **extra})
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(before, self.store.read(root))
+
+    def test_plugin_chip_requests_a_one_turn_hint_without_enabling_tracking(self):
+        tag = "[@预期桥 · Expectation Bridge](plugin://expectation-bridge@personal)"
+        event = {"hook_event_name": "UserPromptSubmit", "thread_id": "A", "turn_id": "T"}
+        with patch.dict(os.environ, self.env, clear=True):
+            result = handle_hook(self.store, {**event, "prompt": tag + " 规划两地两天游"})
+            hint = result["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("this request only", hint)
+            self.assertNotIn("两天游", hint)
+            self.assertFalse(self.path.exists())
+            for prompt in ("Plain request", "Explain " + tag, "plugin://expectation-bridge@personal",
+                           tag.replace("bridge@", "bridge-fork@"), tag + " $expectation-bridge:expectation-bridge status"):
+                self.assertIsNone(handle_hook(self.store, {**event, "prompt": prompt}))
+            self.assertFalse(self.path.exists())
+            self.store.activate("A")
+            self.store.disable("A")
+            before = self.store.read("A")
+            self.assertIsNotNone(handle_hook(self.store, {**event, "prompt": tag + " One more task"}))
+            self.assertEqual(self.store.read("A"), before)
+
     def test_conflicting_hook_identity_is_silent(self):
         self.store.activate("A")
         env = dict(self.env, CODEX_THREAD_ID="A")

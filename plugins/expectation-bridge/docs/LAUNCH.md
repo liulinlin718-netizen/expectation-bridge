@@ -1,53 +1,50 @@
-# First public launch
+# Use Expectation Bridge
 
-## Positioning
+[English overview](../README.md) · [中文说明](../README.zh-CN.md) · [Interactive demo](https://liulinlin718-netizen.github.io/expectation-bridge/)
 
-**Agree on what done means before your coding agent starts.**
+## First use
 
-Start with people who already use coding agents and have experienced an unexpected expansion of work or an incomplete handoff. A visible task agreement with revisions and completion evidence is the first hypothesis to test.
+1. Install the plugin from the [marketplace](../README.md#install). If you downloaded the **source marketplace** ZIP, unpack it and run `codex plugin marketplace add <path-to-unpacked-marketplace>` followed by `codex plugin add expectation-bridge@expectation-bridge`. The path must contain `.agents/plugins/marketplace.json`. Keep a registered local directory in place.
+2. Open a fresh chat in that profile. Select the enable prompt or type `$expectation-bridge:expectation-bridge Enable this chat. Fix the login error and verify the flow.` The dollar-prefixed name belongs in chat, not your terminal.
+3. Look for a specific question, or a statement of delivery with a reasoned estimate or named uncertainty **before work starts**. A tool response alone is insufficient.
+4. To test ongoing reminders, review the four commands in `/hooks`, then send a second task in the enabled conversation. Check the last observed event in the panel or ask for status. Ask for status in another chat. It should be off.
 
-There is substantial overlap with existing work:
+For a one-off request, omit “Enable this chat”. The skill can align scope verbally without saving anything. A task with incomplete scope should not require a time budget from the user.
 
-- [AgentPulse](https://github.com/jstuart0/agentpulse) already covers agent activity, progress and history.
-- [Agent Trail](https://github.com/camtrik/agent-trail) covers local execution traces and usage observability.
-- [Prompt Improver's scope discussion](https://github.com/severity1/claude-code-prompt-improver/issues/26) addresses clarification and scope-related intervention tradeoffs.
+## Panel and controls
 
-These sources motivate a focused product; they do not establish a unique feature or validated demand. Do not advertise “first,” guaranteed accuracy, automatic scope prevention or measured savings without evidence.
+Ask Codex to open the panel in a tracked conversation. The returned URL is a private, temporary link to a server on 127.0.0.1. It is read-only. Answer questions in the original chat. The demo alone lets you change example choices in the browser.
 
-## A 60-second demonstration
+- **Elapsed** counts observed execution since the plan was recorded. Known pauses are tracked separately. Time before registration is outside the clock.
+- **Remaining** is a range. When the estimate expires or execution becomes uncertain, wait for the agent to update it.
+- **Float** requests a browser picture-in-picture window with a popup fallback. Keep the main tab open. Compact view works in the main page.
+- **Off** freezes recording and hides the panel's task. It does not cancel the underlying work or erase records. Ask to resume the same task with an updated estimate after re-enabling.
+- Learning has its own [scope and off control](../skills/expectation-bridge/references/calibration.md). Clearing a shared scope affects all consumers of its statistics.
 
-1. **0–10s:** show an unclear request and the two possible deliverables.
-2. **10–25s:** choose the intended result; point out scope and completion depth.
-3. **25–40s:** progress through an actual milestone; revise the estimate with a reason.
-4. **40–50s:** show the completion evidence and exported receipt.
-5. **50–60s:** switch off; explain how to try the offline demo and install.
+Stop a manually launched panel with Ctrl+C in its terminal. For a panel launched by the agent, ask it to stop the particular panel process.
 
-Label scripted demo footage. If showing a real task, use a task you own and remove private content from the receipt and recording.
+## Troubleshooting
 
-## Draft announcement
+From a checkout, enter `plugins/expectation-bridge`. In the plugin-only ZIP use the directory containing `scripts/`. Run these in a terminal.
 
-> I built Expectation Bridge after repeatedly disagreeing with my coding agent about what “done” meant. It is a small opt-in Codex plugin that makes scope, milestones and changing time estimates visible, using the agent's existing plan. There is an offline demo, English/Chinese UI, and no extra model service. It is early: I'd especially like examples where a clarification helped—or just got in your way.
+```sh
+python --version
+codex --version
+python scripts/expectation.py doctor --host
+```
 
-Public links: [repository](https://github.com/liulinlin718-netizen/expectation-bridge), [live demo](https://liulinlin718-netizen.github.io/expectation-bridge/) and [v0.3.1 release](https://github.com/liulinlin718-netizen/expectation-bridge/releases/tag/v0.3.1). Release assets are versioned; earlier downloads remain available from their original releases.
+The report is local. Share only its redacted `host` section for support. A terminal outside an agent command may lack an active thread ID. The host check can still test discovery.
 
-Share in a small number of relevant communities whose rules permit project introductions. Respond to usage reports; avoid unsolicited messages, repetitive posts or star-exchange schemes.
+| Result or symptom | What to check |
+| --- | --- |
+| No plugin tools or instructions | Try the full skill name. This is a local Skill with optional hooks. Searching a connector catalog alone cannot determine whether it is installed. |
+| `not_installed` or `plugin_disabled` | Check the selected profile, marketplace and plugin switch. If using a local marketplace, confirm its source still exists. |
+| `skill_disabled` | Enable the separate `expectation-bridge:expectation-bridge` Skill in Codex. A disabled skill can coexist with an installed plugin. |
+| `outdated_prompt` | Use the full name and update the plugin. A short name can miss the namespaced skill. |
+| `duplicate_plugins` or `duplicate_skills` | Choose one source in Codex. Avoid keeping the personal and GitHub editions active together. |
+| `explicit_only` | Manual invocation is available. For automatic events, check which commands are disabled, missing or awaiting review in `/hooks`. |
+| `discovered` but no event | Send a **new** message in the enabled chat and check the event timestamp. Check Python availability and the same data path in command and hook processes. Automatic events need compatible host identity fields. |
+| `unsupported`, `cli_missing` or `discovery_failed` | Use a plugin-capable CLI in the same profile. The diagnosis is inconclusive. |
+| Cannot save local state | Check the profile's write permissions. Continue verbal alignment. Avoid broadening the host's sandbox to make the plugin work. |
 
-## First-user experiment
-
-Ask volunteers to try a task they already intended to do. With their consent, collect a short summary rather than raw transcripts:
-
-1. What result did you expect, and was that the result delivered?
-2. Did the clarification change an important decision? Was it unnecessary?
-3. When scope or timing changed, did you understand why and know what to do next?
-
-Record unsuccessful installs and disabled-plugin experiences too. Useful initial measures: install completion, first meaningful agreement, unnecessary-question rate, mismatches noticed before handoff, and return use. Stars are an adoption signal; they do not establish correctness or durable value.
-
-## Release checklist
-
-- Review the clean source ZIP, MIT license and public documentation.
-- Verify both demo languages, manual on/off and exported receipts.
-- Run local checks; record skipped integrations honestly.
-- Verify native marketplace installation in a separate test configuration.
-- Confirm the repository owner and account access before publishing.
-- On GitHub, enable private vulnerability reporting if available and attach plugin ZIP, source ZIP, checksums and standalone demo to the release.
-- Verify the public repository, demo and release links; record publication evidence in [release checks](RELEASE_CHECKS.md).
+For a local marketplace update, replace only your own plugin source or register its new location using native Codex controls. Refreshing a Git marketplace does not update a local folder. See [build and recovery](../tools/README.md).

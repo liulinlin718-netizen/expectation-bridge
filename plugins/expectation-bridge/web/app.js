@@ -47,15 +47,18 @@
 
   function rangeText(range) {
     if (!range || !numeric(range.min_seconds) || !numeric(range.max_seconds)) return "—";
-    const lower = Math.max(0, range.min_seconds);
-    const upper = Math.max(lower, range.max_seconds);
+    // A timer tick must not widen a newly announced range by a minute.
+    const rounded = value => Math.max(0, Math.round(value));
+    const lower = rounded(range.min_seconds);
+    const upper = Math.max(lower, rounded(range.max_seconds));
     if (upper < 60) return t("Under 1 min", "不到 1 分钟");
+    if (lower < 60) return t(`Up to ${duration(upper)}`, `预计 ${duration(upper)} 内`);
     if (upper < 3600) {
-      const lowMinutes = Math.floor(lower / 60);
+      const lowMinutes = Math.max(1, Math.round(lower / 60));
       const highMinutes = Math.ceil(upper / 60);
       return lowMinutes === highMinutes ? t(`About ${highMinutes} min`, `约 ${highMinutes} 分钟`) : t(`${lowMinutes}–${highMinutes} min`, `${lowMinutes}–${highMinutes} 分钟`);
     }
-    return `${duration(lower)} – ${duration(upper)}`;
+    return lower === upper ? duration(upper) : `${duration(lower)} – ${duration(upper)}`;
   }
 
   function clockText(value) {
@@ -71,17 +74,17 @@
   }
 
   function displayStatus(view, elapsed) {
+    if (lastError) return "disconnected";
     if (!view.enabled) return "disabled";
     const task = view.task;
     if (!task) return "empty";
-    if (lastError) return "disconnected";
     if (["needs_clarification", "interrupted", "completed", "cancelled", "failed"].includes(task.status)) return task.status;
     if (view.before_work) return "ready";
     if (["waiting", "paused", "unknown"].includes(view.clock_mode)) return view.clock_mode;
     if (view.activity_state === "turn_stopped") return "turn_stopped";
-    if (view.forecast_stale || (task.forecast && numeric(elapsed) && elapsed > task.forecast.max_seconds)) return "stale";
+    if (view.forecast_stale || (task.forecast && numeric(elapsed) && elapsed >= task.forecast.max_seconds)) return "stale";
     if (!task.forecast) return "estimating";
-    if (view.needs_refresh) return "recorded";
+    if (view.needs_refresh) return "stale";
     if (!isDemo && view.activity_state === "unknown" && !task.clock) return "recorded";
     return "running";
   }
@@ -92,24 +95,28 @@
     const elapsed = elapsedNow();
     const status = displayStatus(currentView, elapsed);
     el("status-badge").dataset.status = status;
-    text("status-text", status === "disabled" && !task ? t("Not enabled", "未启用") : statusNames()[status]);
+    const badge = status === "disabled" && !task ? t("Not enabled", "未启用") : statusNames()[status];
+    if (el("status-text").textContent !== badge) text("status-text", badge);
     text("elapsed-time", duration(elapsed, true));
     renderTimeline(task, elapsed, status);
     if (!task) {
       text("remaining-time", "—");
+      text("time-note", "");
+      text("paused-time", "");
+      syncFloating();
       return;
     }
     let remaining = t("Awaiting estimate", "等待估算");
-    let note = t("Estimates change when the actual plan changes.", "时间估计会随计划的实际变化更新。");
+    let note = "";
     if (!currentView.enabled) {
       remaining = t("Turned off", "已停用");
       note = t("Updates are off for this chat. Showing the last record.", "已停止本对话的后续同步；展示最近记录。");
     } else if (status === "ready") {
       remaining = task.forecast ? rangeText(task.forecast) : t("Time uncertain", "时间待确认");
-      note = t("Delivery and budget are shown before the demo starts. A clear real task proceeds without extra approval.", "先看交付与预算，再开始演示。真实任务需求明确时会直接执行，不增加审批。");
+      note = "";
     } else if (status === "completed") {
       remaining = t("Completed", "已完成");
-      note = t("Completion is confirmed by evidence, not elapsed time.", "完成由验收证据确认，不由时间决定。");
+      note = t("Delivery verified. See the evidence below.", "交付已验证，详见下方完成依据。");
     } else if (["cancelled", "failed"].includes(status)) {
       remaining = statusNames()[status];
       note = t("This task ended without confirmed completion. Its time is excluded from calibration.", "本任务结束但未确认完成，其耗时不用于正常完成预算校准。");
@@ -130,7 +137,7 @@
       note = currentView.forecast_stale ? t("This turn ended. Awaiting a new record and a revised estimate.", "本轮已结束，等待后续记录；预测也需要更新。") : t("This turn ended. The task has not been confirmed complete.", "本轮已结束，等待后续记录；任务尚未确认完成。");
     } else if (status === "stale") {
       remaining = t("Awaiting revision", "等待重估");
-      note = t("The estimate needs revising. Passing it does not mean the task is complete.", "当前预测需要更新，时间超出不代表任务完成。");
+      note = t("The last estimate is out of date. A new range is needed.", "原时间区间已失效，等待新的剩余时间估计。");
     } else if (status === "recorded") {
       remaining = t("Execution unconfirmed", "执行状态未确认");
       note = currentView.needs_refresh ? t("Execution resumed; the previous estimate needs a fresh basis.", "执行已恢复，旧预测需要新的估计依据。") : t("The plan is saved. No matching live turn signal is available; elapsed time is not proof of execution.", "计划已保存，尚无匹配的实时回合信号；经过时间不代表正在执行。");
@@ -139,7 +146,7 @@
     }
     text("remaining-time", remaining);
     text("time-note", note);
-    if (task.clock && !currentView.before_work) {
+    if (task.clock && !currentView.before_work && (currentView.paused_seconds || currentView.timing_complete === false || ["paused", "waiting"].includes(status))) {
       const delta = !lastError && currentView.enabled && ["waiting", "paused"].includes(currentView.clock_mode) ? Math.max(0, (Date.now() - receivedAt) / 1000) : 0;
       text("paused-time", t(`Known waiting: ${duration((currentView.paused_seconds || 0) + delta, true)}${currentView.timing_complete === false ? " · incomplete timing" : ""}`, `已知等待：${duration((currentView.paused_seconds || 0) + delta, true)}${currentView.timing_complete === false ? " · 时间记录不完整" : ""}`));
     } else text("paused-time", "");
@@ -148,7 +155,10 @@
 
   function renderTimeline(task, elapsed, status) {
     const forecast = task && task.forecast;
-    const visible = forecast && numeric(elapsed);
+    const visible = forecast && numeric(elapsed) && !["disabled", "disconnected", "unknown", "turn_stopped"].includes(status);
+    text("forecast-tag", !forecast ? t("Checking", "调查中")
+      : ["stale", "unknown", "disconnected", "turn_stopped", "waiting", "paused", "interrupted", "completed", "cancelled", "failed"].includes(status) ? t("Previous", "历史区间")
+      : task.budget?.learning?.mode === "applied" && !task.budget.remaining ? t("Calibrated", "已校准") : t("From plan", "来自计划"));
     el("budget-timeline").hidden = !visible;
     if (!visible) return;
     const end = Math.max(forecast.max_seconds * 1.15, elapsed * 1.1, 60);
@@ -158,7 +168,7 @@
     el("timeline-marker").style.left = percent(elapsed);
     el("timeline-spent").style.width = percent(elapsed);
     el("budget-timeline").dataset.status = status;
-    text("timeline-range", rangeText(forecast));
+    text("timeline-range", t("Finish window", "预计完成区间") + "  " + rangeText(forecast));
     text("timeline-end", duration(end));
     el("budget-timeline").setAttribute("aria-label", t(`Elapsed ${duration(elapsed)}; estimated finish ${rangeText(forecast)}. Not a completion percentage.`, `已进行 ${duration(elapsed)}，预计完成区间 ${rangeText(forecast)}；不是完成百分比。`));
   }
@@ -179,7 +189,7 @@
     const originalScope = scopes[learning.scope] || t("No learning scope", "未使用历史作用域");
     text("learning-detail", raw ? t(`Original budget: ${rangeText(raw)}. Candidate factor: ${learning.factor || 1}×. ${learning.comparisons || 0} prior comparisons. Original scope: ${originalScope}.`, `原始预算：${rangeText(raw)}。候选校准倍率：${learning.factor || 1}×；已有 ${learning.comparisons || 0} 次事前对照。原估计作用域：${originalScope}。`) : t("History helps calibrate a justified estimate; it does not manufacture one.", "历史用于校准有依据的预算，不会凭空生成估时。"));
     const base = learning.baseline_metrics, candidate = learning.candidate_metrics;
-    const reasons = { estimate_after_start: t("estimate made after work began", "开始工作后补的估计"), estimate_timing_unknown: t("estimate timing unconfirmed", "估计是否在开工前未确认"), timing_unconfirmed: t("timing unconfirmed", "计时未确认"), unobserved_interval: t("unobserved interval", "存在未观察时段"), scope_changed: t("scope changed", "交付范围变化"), model_unknown: t("model identity unavailable", "模型标识未知"), model_changed: t("model changed", "运行模型变化"), no_initial_budget: t("no initial estimate", "无事前预算"), invalid_duration: t("invalid duration", "时间记录无效"), clock_reversed: t("clock changed", "系统时钟变化"), cancelled: t("cancelled", "已取消"), failed: t("failed", "未成功交付") };
+    const reasons = { learning_stopped: t("learning was stopped", "已中途关闭学习"), estimate_after_start: t("estimate made after work began", "开始工作后补的估计"), estimate_timing_unknown: t("estimate timing unconfirmed", "估计是否在开工前未确认"), timing_unconfirmed: t("timing unconfirmed", "计时未确认"), unobserved_interval: t("unobserved interval", "存在未观察时段"), scope_changed: t("scope changed", "交付范围变化"), model_unknown: t("model identity unavailable", "模型标识未知"), model_changed: t("model changed", "运行模型变化"), no_initial_budget: t("no initial estimate", "无事前预算"), invalid_duration: t("invalid duration", "时间记录无效"), clock_reversed: t("clock changed", "系统时钟变化"), cancelled: t("cancelled", "已取消"), failed: t("failed", "未成功交付") };
     const currentReason = learning.reason && (reasons[learning.reason] || learning.reason);
     const exclusions = Object.entries(summary.exclusions || {}).map(([codes, count]) => `${codes.split(",").map(code => reasons[code] || code).join(" / ")}: ${count}`);
     text("learning-exclusions", exclusions.length ? t(`Excluded: ${exclusions.join("; ")}`, `未纳入校准：${exclusions.join("；")}`) : currentReason || "");
@@ -248,8 +258,9 @@
     connectionError = null;
     const task = view.task;
     const expectation = task && task.expectation || {};
-    text("task-title", task && task.title || (view.enabled ? t("Waiting for a task record", "等待任务登记") : t("Not enabled for this chat", "这个对话尚未启用")));
+    text("task-title", task?.clarification?.question === task?.title && task ? t("Confirm the scope", "确认任务范围") : task && task.title || (view.enabled ? t("Waiting for a task record", "等待任务登记") : t("Not enabled for this chat", "这个对话尚未启用")));
     text("task-outcome", expectation.outcome || (view.enabled ? t("Progress appears when the agent records expectations and its plan.", "原 agent 登记任务预期与计划后，进展会出现在这里。") : t("Explicitly enable Expectation Bridge in your Codex chat to follow its task.", "在需要的 Codex 对话中显式启用预期桥，即可同步这次任务。")));
+    el("task-outcome").hidden = !!task && (task.title === expectation.outcome || !expectation.outcome);
     text("task-scope", expectation.scope || t("Not recorded yet", "尚未记录"));
     text("task-depth", expectation.depth || t("Not recorded yet", "尚未记录"));
     const evidence = array(expectation.evidence);
@@ -259,25 +270,28 @@
     const unresolved = array(expectation.unresolved);
     const needsClarification = task && task.status === "needs_clarification";
     el("clarification-panel").hidden = !needsClarification;
+    el("time-panel").hidden = !task || needsClarification;
+    document.querySelector(".content-grid").hidden = !task || needsClarification;
+    document.querySelector(".plan-panel").hidden = !task || needsClarification;
     text("clarification-question", clarification && clarification.question || unresolved.map(valueText).join("；") || t("Confirm the scope and depth in your original chat.", "请在原对话中确认任务的范围与完成深度。"));
     renderList(el("clarification-options"), array(clarification && clarification.options));
     renderPlan(task);
     const stage = task && array(task.plan).find((step) => step.status === "in_progress");
     text("current-stage", stage ? t(`Current stage · ${stage.label}`, `当前阶段 · ${stage.label}`) : "");
     renderLearning(view);
-    text("timing-basis", task && task.clock ? t("Since the plan record; known pauses excluded. Earlier planning is not measured.", "从计划登记起算；已知等待另计，之前的规划时间未计入。") : t("Legacy record: includes waiting; excludes time before the first record.", "旧版记录：包含等待，首次登记前的耗时未计入。"));
+    text("timing-basis", !task ? "" : task.clock ? t("Timing begins at the plan record and excludes known pauses.", "从登记计划起算，已知等待时间单独记录。") : t("Legacy record: includes waiting; excludes time before the first record.", "旧版记录：包含等待，首次登记前的耗时未计入。"));
     const completion = array(task && task.completion_evidence);
     el("completion-panel").hidden = !task || task.status !== "completed" || completion.length === 0;
     renderList(el("completion-evidence"), completion);
     const forecast = task && task.forecast;
-    const inactive = !view.enabled || task && ["completed", "interrupted"].includes(task.status);
-    const forecastText = forecast ? rangeText(forecast) : inactive ? t("No estimate recorded", "未提供估计") : t("Estimating", "估算中");
+    const inactive = !view.enabled || task && ["completed", "interrupted", "failed", "cancelled"].includes(task.status);
+    const forecastText = forecast ? rangeText(forecast) : inactive ? t("No estimate recorded", "未提供估计") : t("Uncertain", "时间待定");
     text("total-time", task ? forecastText : "—");
     el("total-time").classList.toggle("small-value", forecastText.length > 12);
-    text("forecast-basis", forecast && forecast.basis || (inactive && task ? t("No time estimate was recorded for this task.", "本任务尚未记录时间预测。") : task ? t("Waiting for enough evidence from the original plan to estimate time.", "等待原计划提供足够的估时依据。") : t("An estimate needs a basis.", "有依据后才给出估计。")));
-    text("forecast-tag", forecast ? t("Rough range", "粗估区间") : t("No estimate yet", "尚无预测"));
+    text("forecast-basis", forecast && forecast.basis || (inactive && task ? t("No time estimate was recorded for this task.", "本任务尚未记录时间预测。") : task ? task.expectation?.evidence?.[0] || t("An estimate needs more evidence.", "需要更多依据才能估时。") : t("An estimate needs a basis.", "有依据后才给出估计。")));
     renderRevisions(task);
     el("export-button").disabled = !task;
+    document.querySelector(".revision-panel").hidden = !task || task.revisions.length < 2;
     text("connection-text", isDemo ? t("Sample data · only in this page", "演示数据 · 仅保存在本页") : view.enabled ? t("Connected to local records", "本地记录已连接") : t("Connected · not enabled for this chat", "本地记录已连接 · 本对话未启用"));
     el("connection-dot").classList.remove("offline");
     const hookText = !isDemo ? view.last_hook ? t(` · Last hook ${clockText(view.last_hook)}`, ` · 最近事件 ${clockText(view.last_hook)}`) : t(" · No automatic event observed", " · 尚无自动事件记录") : "";
@@ -310,7 +324,7 @@
       showError("The access token is missing. Reopen the full panel link containing #token= from the launch output.", "链接缺少访问凭据。请从启动结果重新打开带有 #token= 的完整面板链接。");
       return;
     }
-    let delay = 2500;
+    let delay = 3000;
     let retry = true;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 7000);
@@ -327,7 +341,7 @@
       const view = await response.json();
       if (!view || typeof view.enabled !== "boolean") throw new Error("invalid state");
       render(view);
-      if (!view.enabled || view.task && view.task.finished_at) delay = 15000;
+      if (!view.enabled || view.task?.finished_at) delay = 8000;
     } catch (_error) {
       showError("Cannot read local records right now. Check that the panel server is running. Updates resume when it reconnects.", "暂时无法读取本地任务记录。请确认面板服务仍在运行；连接恢复后会自动同步。");
       delay = 5000;
@@ -408,7 +422,7 @@
     const expectation = task.expectation || {};
     const status = statusNames()[displayStatus(currentView, elapsedNow())];
     const lines = [
-      `# ${t("Task receipt", "任务回执")}: ${task.title}`, "", ...(isDemo ? [t("This is sample data from an interactive demo. No real task was executed.", "这是交互演示的示例数据，未执行真实任务。"), ""] : []), `${t("Exported", "导出时间")}: ${new Date().toLocaleString(window.BridgeLanguage.locale)}`, "",
+      `# ${t("Task record", "任务记录")}: ${task.title}`, "", ...(isDemo ? [t("This is sample data from an interactive demo. No real task was executed.", "这是交互演示的示例数据，未执行真实任务。"), ""] : []), `${t("Exported", "导出时间")}: ${new Date().toLocaleString(window.BridgeLanguage.locale)}`, "",
       `${t("Status", "状态")}: ${status}`, "", `## ${t("Expectations", "预期")}`, "",
       `- ${t("Outcome", "交付目标")}: ${expectation.outcome || t("Not recorded yet", "尚未记录")}`,
       `- ${t("Scope", "工作范围")}: ${expectation.scope || t("Not recorded yet", "尚未记录")}`,
@@ -429,7 +443,7 @@
     if (array(task.completion_evidence).length) {
       lines.push(`## ${t("Evidence of completion", "完成依据")}`, "", ...task.completion_evidence.map((item) => `- ${valueText(item)}`), "");
     }
-    lines.push("---", isDemo ? t("This receipt is a browser example for evaluating the experience.", "本回执来自浏览器示例，供验收反馈方式。") : t("This receipt reflects task records supplied by the original agent.", "本回执是原 agent 登记的任务状态。"), t("Time estimates can be revised. Stage counts do not represent a percentage of the work.", "时间为可修订的估计，阶段数量不代表工作量百分比。"), "");
+    lines.push("---", isDemo ? t("This record is a browser example for evaluating the experience.", "本记录来自浏览器示例，供验收反馈方式。") : t("This receipt reflects task records supplied by the original agent.", "本记录是原 agent 登记的任务状态。"), t("Time estimates can be revised. Stage counts do not represent a percentage of the work.", "时间为可修订的估计，阶段数量不代表工作量百分比。"), "");
     const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -439,7 +453,7 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(t("Task receipt exported.", "已导出当前任务回执。"));
+    showToast(t("Task record exported.", "已导出当前任务记录。"));
   }
 
   el("compact-button").addEventListener("click", () => setCompact(!document.body.classList.contains("compact")));

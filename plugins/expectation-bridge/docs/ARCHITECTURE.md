@@ -1,59 +1,51 @@
 # Architecture
 
-Expectation Bridge records and displays the host agent's interpretation of a task. It does not execute the task or call a separate model.
+The plugin leaves Codex's runtime, scheduler and task planner unchanged. The skill supplies a small interaction policy. Python handles storage, time arithmetic and optional statistics. There are no hosted plugin services or additional model calls.
 
 ```mermaid
-flowchart LR
-    U[User request] --> A[Existing agent understanding and plan]
-    S[Explicitly enabled skill] --> A
-    A --> Q[Focused clarification when needed]
-    A --> R[Validated expectation record]
-    H[Host lifecycle hooks] --> S
-    R --> L[Local per-conversation store]
-    L --> D[Read-only browser dashboard]
-    A --> E[Completion evidence]
-    E --> L
+flowchart TD
+    A[User request] --> B[Existing Codex planning pass]
+    B --> C{Choice affects delivery?}
+    C -->|Yes| D[Ask one focused question]
+    D -->|User answer| B
+    C -->|No| E[Deliverable and justified range or uncertainty]
+    E -->|Single use| F[Visible briefing before execution]
+    E -->|Tracked| G[Record plan and return briefing]
+    H[(Optional local statistics)] -->|Prior comparable outcomes| G
+    G --> F
+    F --> I[Work and verification]
+    I -->|Material updates if tracked| J[(Thread record)]
+    G --> J
+    J --> K[Read-only panel]
+    I -->|Confirmed outcome if opted in| H
 ```
 
-## Responsibilities
+## Module boundaries
 
-| Component | Responsibility |
-|---|---|
-| `skills/expectation-bridge/` | Scope/depth interpretation and user interaction using the existing model; examples read only when useful |
-| `scripts/expectation.py` | CLI, explicit activation and non-blocking hook handling |
-| `scripts/bridge_core.py` | Record validation, revisions, file locks and status projection |
-| `scripts/budget.py` | Observed execution/pause clocks and budget projections; no task planning |
-| `scripts/calibration.py` | Bounded SQLite statistics, prospective comparisons and optional correction of initial estimates |
-| `scripts/dashboard.py` | Loopback-only authenticated reads for one fixed conversation |
-| `web/` | Shared live/demo renderer, bilingual chrome and browser floating view |
-| `tools/` | Allowlisted release packaging and developer installation/export helpers |
+| File | Responsibility |
+| --- | --- |
+| [SKILL.md](../skills/expectation-bridge/SKILL.md) | Decide when to ask or announce. Load examples and command details only when relevant. |
+| [expectation.py](../scripts/expectation.py) | CLI routing, explicit identity, hook input and bounded acknowledgements. |
+| [plan_input.py](../scripts/plan_input.py) | Translate a small plan or a change into a versioned record. |
+| [record_model.py](../scripts/record_model.py) | Validate identity, task shape and stored records. |
+| [bridge_core.py](../scripts/bridge_core.py) | Serialize thread writes, bind turns and apply lifecycle transitions. |
+| [budget.py](../scripts/budget.py) | Immutable initial estimates, remaining-range anchors and clocks. |
+| [projections.py](../scripts/projections.py) | Produce concise chat responses, full status and reduced panel data. |
+| [calibration.py](../scripts/calibration.py) | Local, opt-in prediction and chronological evaluation. |
+| [record_storage.py](../scripts/record_storage.py) | Inspect storage and explicitly migrate records. |
+| [host.py](../scripts/host.py) | Diagnose native plugin, skill and hook discovery on demand. |
+| [dashboard.py](../scripts/dashboard.py) | Serve one read-only thread on loopback. The demo mounts synthetic examples in the same renderer. |
 
-## Record semantics
+## Consistency
 
-New tasks use `budget` from the Agent's original planning pass. `remaining` is anchored to an explicit later update. Known waits/pauses are excluded from execution time; unknown intervals disqualify learning. Legacy `forecast` tasks retain their old wall-clock semantics. Initial raw and displayed budgets are immutable evidence for comparison.
+A thread ID maps to a SHA-256 filename under the selected local record root. The file includes the independent ID for validation. Writers use a short per-thread lock, compare task ID and revision, then replace a flushed temporary file. A stale client must read the latest state and reconcile. An unfinished task cannot be replaced by a compact start. A post-clarification start carries the previous revision.
 
-Learning is off by default and scoped explicitly. A record computes a candidate using earlier completed tasks; its outcome becomes available only after finish. Per-task JSON is authoritative, SQLite statistics are a recoverable projection. Statistical errors fall back to raw estimates and do not undo task completion. Clearing advances the scope's generation so late writes cannot restore deleted samples.
+The record retains the current task, up to 20 past tasks and 100 events. A task retains its first and most recent revisions, up to 100 in total. The 2 MiB limit evicts oldest archived tasks before rejecting an oversize current record. History is a convenience for diagnosis, not a durable audit log.
 
-Normal Skill commands use compact responses. Identical modern records do not append revisions, and finish can update the existing stage statuses atomically with evidence. The browser refreshes its clock without model work.
+Automatic events carry no raw prompts into storage. A new prompt can bind a turn and a model, an update-plan event can remind the agent to align material changes, and a matching stop or interruption can invalidate time tracking. No callback issues tool-approval decisions. Hook errors return silently. Explicit CLI errors remain visible.
 
-An expectation has `outcome`, `scope`, `depth`, supporting `evidence` and any `unresolved` choice. An unclear expectation requires a focused question with concrete alternatives. This is structural validation; the model judges meaning.
+## Learning and time
 
-`plan` refers to the original agent's milestones. `forecast` is either a justified minimum/maximum total duration or `null`. A known task with unknown duration can proceed without another scope question. Time starts at first registration and includes later waiting.
+The original range and the range shown to the user are frozen separately. Remaining estimates use a running-time anchor. A reliable finished duration, unchanged scope, known model and pre-work estimate are required for calibration. The cohort also includes category, verification level and timing basis. A rolling sample window gives the newer workload more influence. See [the learning reference](../skills/expectation-bridge/references/calibration.md).
 
-Updates carry a task ID, revision and reason. Stale optimistic revisions are rejected. Completed records are immutable; follow-up work gets a new task ID. Explicit completion requires the effective plan to be complete and supporting evidence to be provided.
-
-## Conversation identity and hooks
-
-The CLI uses the host's independent `CODEX_THREAD_ID`. Hook payload identity must not conflict with the environment. Shared session IDs and working directories are not identity fallbacks. Manual `--thread` is for isolated tests and standalone use.
-
-Inactive or unidentified hooks return no guidance. Active hooks reference the skill and only synchronize material changes. Stop means the turn ended, not the task finished. Missing reliable turn identity does not justify guessing which task was interrupted.
-
-State filenames hash the conversation ID. Existing reads and writes share a bounded file lock, and writes use atomic replacement. Lock contention or hook errors cannot block the harness. This is an application-level routing boundary, not a security sandbox or a promise that copied conversation history has no influence.
-
-## Data and demo
-
-Data lives in `--data-dir`, an absolute `EXPECTATION_BRIDGE_DATA`, or `~/.expectation-bridge` by default (since 0.3.1). The default is independent of temporary storage, plugin versions and Codex profiles. Hook and CLI configuration must use the same data location. Explicit migration copies validated records from the previous temporary location or a backup, preserves source files, and never overwrites a different destination record. Preview does not change records; partial copies can be retried. Turn bindings are cleared so restored records are not evidence of a live turn.
-
-The live panel exposes reads only. It uses bearer-token authentication, fixed-conversation routing and local Host/Origin checks. The demo uses a browser-local scripted provider; it is not evidence of semantic accuracy or real host event delivery.
-
-UI language changes labels and sample data. It does not translate or rewrite a real task's recorded content.
+A task write is authoritative. Statistics are a separate SQLite projection keyed by a prediction ID. A retry updates an unfinished row in place. A clear increments the scope generation to reject old completions. If SQLite is temporarily unavailable, status or the next start can retry the current result. No daemon is needed.

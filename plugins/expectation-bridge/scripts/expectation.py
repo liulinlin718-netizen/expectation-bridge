@@ -10,33 +10,45 @@ import sys
 
 # runpy (used by cross-shell plugin hooks) does not add this file's directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bridge_core import BridgeError, ConflictError, MAX_BYTES, Store, build_view, compact_view, briefing, default_data_dir, validate_thread
+from bridge_core import Store, default_data_dir
+from projections import briefing, build_view, compact_view
+from record_model import BridgeError, BusyError, ConflictError, MAX_BYTES, parse_json, utc_now, validate_thread
 from record_storage import migrate_records, storage_info
 
 
 def read_input(path):
     if path == "-":
-        raw = sys.stdin.buffer.read(MAX_BYTES + 1).decode("utf-8-sig")
+        raw = sys.stdin.buffer.read(MAX_BYTES + 1)
     else:
-        with Path(path).open("r", encoding="utf-8-sig") as handle:
+        with Path(path).open("rb") as handle:
             raw = handle.read(MAX_BYTES + 1)
-    if len(raw.encode("utf-8")) > MAX_BYTES:
+    if len(raw) > MAX_BYTES:
         raise BridgeError("Input exceeds the 2 MiB size limit.")
-    value = json.loads(raw)
+    value = parse_json(raw.decode("utf-8-sig"))
     if not isinstance(value, dict):
         raise BridgeError("Input must be a JSON object.")
     return value
 
 
 def resolve_thread(explicit=None, payload=None):
-    """session_id and cwd are deliberately never used for identity."""
+    """CLI identity is explicit. Never infer a thread from the working directory."""
     environment = os.environ.get("CODEX_THREAD_ID")
     if payload is not None:
         supplied = payload.get("thread_id")
         if supplied is not None and environment and supplied != environment:
             raise BridgeError("Hook thread_id conflicts with CODEX_THREAD_ID.")
-        # --thread is intended for manual CLI/testing, not as a hook fallback.
-        return validate_thread(supplied or environment)
+        if supplied is not None or environment:
+            return validate_thread(supplied if supplied is not None else environment)
+        # Native Codex 0.180 hooks omit thread_id. Subagents can share the
+        # parent's session_id. Require an independent matching rollout name,
+        # a turn and no subagent markers. Never open the transcript.
+        from uuid import UUID
+        session = validate_thread(payload.get("session_id"))
+        filename = Path(payload.get("transcript_path") or "").name
+        if (str(UUID(session)) != session or not payload.get("turn_id")
+                or not filename.startswith("rollout-") or not filename.endswith(f"-{session}.jsonl")):
+            raise BridgeError("No independent hook identity.")
+        return session
     return validate_thread(explicit or environment)
 
 
@@ -48,39 +60,50 @@ def emit(value):
         print(text)
 
 
+def selected_plugin(prompt):
+    """An initial Codex plugin chip can request a one-turn hint without opting into tracking."""
+    if not isinstance(prompt, str) or not prompt.lstrip().startswith("[@"):
+        return False
+    import re
+    return bool(re.match(r"\s*\[@[^\]\r\n]{1,128}\]\(plugin://expectation-bridge@[\w.-]+\)",
+                         prompt[:512])) and "$expectation-bridge:expectation-bridge" not in prompt
+
+
 def handle_hook(store, payload):
-    thread_id = resolve_thread(payload=payload)
-    state = store.read(thread_id)
-    if not state["enabled"]:
+    if any(payload.get(k) is not None for k in ("agent_id", "agent_type", "agent_transcript_path")):
         return None
+    thread_id = resolve_thread(payload=payload)
     name = payload.get("hook_event_name")
     if name not in {"UserPromptSubmit", "PostToolUse", "Stop", "Interrupt"}:
         return None
-    task = state.get("task")
     if name == "PostToolUse" and payload.get("tool_name") != "update_plan":
         return None
     event = {"name": name}
+    if payload.get("thread_id") is None and not os.environ.get("CODEX_THREAD_ID"):
+        event["require_bound_turn"] = name != "UserPromptSubmit"
     if name == "UserPromptSubmit" and payload.get("model"):
         event["model"] = payload["model"]
     if name == "PostToolUse" and payload.get("tool_use_id") is not None:
         event["tool_use_id"] = payload["tool_use_id"]
-    if task:
-        event.update(task_id=task["task_id"], expected_revision=task["revision"])
     changed = store.note_event(thread_id, event, payload.get("turn_id"))
+    if not changed["enabled"] and name == "UserPromptSubmit" and selected_plugin(payload.get("prompt")):
+        context = ("Expectation Bridge was selected for this request only. This is a local plugin. "
+                   "Handle control requests first. For work, ask one question if scope is ambiguous, "
+                   "otherwise state the deliverable and a plan-based time range or uncertainty before "
+                   "execution. Do not enable recording or learning without a separate explicit request. "
+                   "For persistent controls use the enabled $expectation-bridge:expectation-bridge skill.")
+        return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": context}}
     if not changed.get("_event_added") or name in {"Stop", "Interrupt"}:
         return None
+    task = changed.get("task")
     skill = Path(__file__).resolve().parents[1] / "skills/expectation-bridge/SKILL.md"
     if name == "PostToolUse" and task and task["status"] not in {"completed", "cancelled", "failed"}:
-        context = ("Expectation Bridge: the original plan may have changed. Follow the expectation-bridge skill "
-                   "to synchronize its record if scope, stages, or budget materially changed, and tell the user why.")
+        context = "Expectation Bridge: sync material plan or budget changes. Explain changed estimates."
     else:
-        context = ("Expectation Bridge is enabled for this thread. Continue the expectation-bridge skill "
-                   "using your normal intent understanding and existing plan. For a new task, before substantive work, "
-                   "tell the user the understood deliverable and time budget (or the specific uncertainty). "
-                   "Ask one material scope/depth question when needed; use the answer before dependent work. "
-                   "Record and announce the budget during original planning, never as an after-work recap. "
-                   "For ongoing work, keep the existing agreement and update only meaningful changes. "
-                   "Handle off/status requests first; no new planner or model call.")
+        context = ("Expectation Bridge is enabled here. Handle off/status first. For new work use normal intent "
+                   "understanding to ask one material question or announce the deliverable and a time range "
+                   "(or uncertainty) before execution. Register the existing plan once with start --before-work. "
+                   "For ongoing work, update only changes. Finish quietly with evidence.")
     context += f" Skill: {skill}"
     return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": context}}
 
@@ -92,11 +115,16 @@ def make_parser():
     parser.add_argument("--compact", action="store_true", help="Bounded acknowledgement without task history")
     parser.add_argument("--brief", action="store_true", help="Return a concise user-facing briefing with the record acknowledgement")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for command in ("activate", "off", "status", "hook", "doctor"):
+    doctor = subparsers.add_parser("doctor", help="Report local capabilities without starting a task")
+    doctor.add_argument("--host", action="store_true", help="Check installed plugin, skill, and optional hook trust via the Codex CLI")
+    for command in ("activate", "off", "status", "hook"):
         subparsers.add_parser(command)
-    for command in ("record", "finish", "close"):
+    for command in ("start", "update", "record", "finish", "close"):
         child = subparsers.add_parser(command)
-        child.add_argument("--input", required=True, help="UTF-8 JSON file, or - for stdin")
+        child.add_argument("--input", default="-", help="UTF-8 JSON file or - for stdin (default)")
+        if command == "start":
+            child.add_argument("--activate", action="store_true", help="Also enable this conversation when explicitly requested")
+            child.add_argument("--before-work", action="store_true", help="The estimate precedes substantive execution")
     learning = subparsers.add_parser("learning", help="Local learning controls for this conversation")
     learning.add_argument("--scope", choices=("off", "thread", "project", "machine"))
     learning.add_argument("--project", type=Path)
@@ -135,20 +163,16 @@ def main(argv=None):
                 validate_thread(identity)
             except BridgeError:
                 valid = False
-            emit({"python": sys.version.split()[0], "supported_runtime": sys.version_info >= (3, 10),
-                  "thread_identity_available": valid,
-                  "identity_source": "--thread" if args.thread else "CODEX_THREAD_ID" if identity else None,
-                  "data_dir": str(store.data_dir), "native_host_tested": False,
-                  "automatic_hooks": {
-                      "status": "not_checked",
-                      "next_step": "In the same Codex CLI profile, open /hooks and review/trust the four Expectation Bridge hooks. Re-review changed definitions.",
-                      "identity": "This command's identity is not proof of hook-process identity; session_id is never a substitute."},
-                  "storage": storage_info(store.data_dir),
-                  "limitations": ["Hook thread identity passthrough and trust must be tested in the target Codex client.",
-                                  "session_id is never a fallback; missing hook identity silently disables injection.",
-                                  "Back up the data directory separately; use migrate to copy previous temporary records before cleanup.",
-                                  "Forecasts are advisory; no control of host execution or native floating UI."]})
-            return 0
+            report = {"python": sys.version.split()[0], "supported_runtime": sys.version_info >= (3, 10),
+                      "thread_identity_available": valid,
+                      "identity_source": "--thread" if args.thread else "CODEX_THREAD_ID" if identity else None,
+                      "data_dir": str(store.data_dir), "storage": storage_info(store.data_dir),
+                      "host": {"status": "not_checked", "next_step": "Use doctor --host to check native discovery."}}
+            if args.host:
+                from host import check_host
+                report["host"] = check_host()
+            emit(report)
+            return 0 if report["host"]["status"] in {"not_checked", "discovered", "explicit_only"} else 2
         thread_id = resolve_thread(args.thread)
         if args.command == "learning":
             import sqlite3
@@ -167,20 +191,30 @@ def main(argv=None):
             state = store.disable(thread_id)
         elif args.command == "status":
             state = store.read(thread_id, reconcile_learning=True)
+        elif args.command == "start":
+            state = store.start(thread_id, read_input(args.input), activate=args.activate, before_work=args.before_work)
+        elif args.command == "update":
+            state = store.update(thread_id, read_input(args.input))
         elif args.command == "record":
             state = store.record(thread_id, read_input(args.input))
         elif args.command == "close":
             state = store.close(thread_id, read_input(args.input))
         else:
             state = store.finish(thread_id, read_input(args.input))
-        if args.brief:
-            emit({**compact_view(state), "briefing": briefing(state)})
+        now = utc_now() if args.command == "status" else None
+        if args.brief or args.command == "start":
+            emit({**compact_view(state, now), "briefing": briefing(state, now)})
             return 0
-        emit(compact_view(state) if args.compact else
+        emit(compact_view(state, now) if args.compact or args.command == "update" else
              {**build_view(state), "data_dir": str(store.data_dir), "storage": storage_info(store.data_dir, thread_id)})
         return 0
-    except (BridgeError, ValueError, OSError, UnicodeError, RuntimeError) as exc:
-        emit({"error": "conflict" if isinstance(exc, ConflictError) else "invalid_input", "message": str(exc)})
+    except (ValueError, OSError, RuntimeError, OverflowError) as exc:
+        if isinstance(exc, PermissionError):
+            emit({"error": "permission_denied", "message": "Cannot access the input or record directory. Continue the task without claiming tracking succeeded."})
+        else:
+            kind = ("busy" if isinstance(exc, BusyError) else "conflict" if isinstance(exc, ConflictError)
+                    else "io_error" if isinstance(exc, OSError) else "invalid_input")
+            emit({"error": kind, "message": str(exc)})
         return 2
 
 

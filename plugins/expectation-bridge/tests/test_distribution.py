@@ -107,26 +107,18 @@ class InstallerTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.source = make_source(self.root)
         self.home = self.root / "sandbox-home"
-        try:
-            self.skill = installer.locate_skill()
-        except distribution.DistributionError:
-            self.skill = None
 
-    def require_helpers(self):
-        if self.skill is None:
-            self.skipTest("Official plugin-creator helpers unavailable; pass/install them for integration coverage")
-        return self.skill
-
-    def test_missing_helper_fails_without_writes(self):
-        errors = io.StringIO()
-        with contextlib.redirect_stderr(errors):
-            code = installer.main(["--source", str(self.source), "--skill-root", str(self.root / "absent"), "--home", str(self.home)])
-        self.assertEqual(code, 1)
-        self.assertEqual(json.loads(errors.getvalue())["status"], "failed")
-        self.assertFalse(self.home.exists())
+    def test_existing_invalid_marketplace_is_not_replaced(self):
+        market = self.home / ".agents/plugins/marketplace.json"
+        market.parent.mkdir(parents=True)
+        market.write_text("{}", encoding="utf-8")
+        with self.assertRaises(distribution.DistributionError):
+            installer.prepare(self.source, self.home)
+        self.assertEqual(market.read_text(), "{}")
+        self.assertFalse((self.home / "plugins").exists())
 
     def test_dry_run_writes_nothing(self):
-        result = installer.prepare(self.source, self.home, self.require_helpers(), dry_run=True)
+        result = installer.prepare(self.source, self.home, dry_run=True)
         self.assertEqual(result["status"], "dry_run")
         self.assertEqual(Path(result["target"]), self.home / "plugins/expectation-bridge")
         self.assertEqual(Path(result["marketplace"]), self.home / ".agents/plugins/marketplace.json")
@@ -135,7 +127,7 @@ class InstallerTests(unittest.TestCase):
     def test_sandbox_never_invokes_codex(self):
         output = io.StringIO()
         with patch.object(installer, "native_install", side_effect=AssertionError("must not install")), contextlib.redirect_stdout(output):
-            code = installer.main(["--source", str(self.source), "--skill-root", str(self.require_helpers()), "--home", str(self.home)])
+            code = installer.main(["--source", str(self.source), "--home", str(self.home)])
         result = json.loads(output.getvalue())
         self.assertEqual(code, 2)
         self.assertEqual(result["status"], "prepared_pending_install")
@@ -153,7 +145,7 @@ class InstallerTests(unittest.TestCase):
         marketplace.parent.mkdir(parents=True)
         original = {"name": "my_personal", "interface": {"displayName": "My custom marketplace"}, "extra": {"preserve": True}, "plugins": [{"name": "other", "source": {"source": "local", "path": "./plugins/other"}, "custom": 123}]}
         marketplace.write_text(json.dumps(original), encoding="utf-8")
-        first = installer.prepare(self.source, self.home, self.require_helpers())
+        first = installer.prepare(self.source, self.home)
         added = json.loads(marketplace.read_text(encoding="utf-8"))
         self.assertEqual(added["plugins"][0], original["plugins"][0])
         self.assertEqual(added["interface"], original["interface"])
@@ -164,7 +156,7 @@ class InstallerTests(unittest.TestCase):
         (target / "keep-my-data.json").write_text("user data", encoding="utf-8")
         before = marketplace.read_bytes()
         (self.source / "scripts/expectation.py").write_text("updated code", encoding="utf-8")
-        second = installer.prepare(self.source, self.home, self.require_helpers())
+        second = installer.prepare(self.source, self.home)
         self.assertTrue(second["update"])
         self.assertEqual(before, marketplace.read_bytes())
         self.assertEqual((target / "keep-my-data.json").read_text(), "user data")
@@ -177,29 +169,26 @@ class InstallerTests(unittest.TestCase):
         marketplace.write_text(json.dumps({"name": "personal", "plugins": [{"name": "expectation-bridge", "source": {"source": "local", "path": "../../someone-elses-directory"}}]}))
         before = marketplace.read_bytes()
         with self.assertRaises(distribution.DistributionError):
-            installer.prepare(self.source, self.home, self.require_helpers())
+            installer.prepare(self.source, self.home)
         self.assertEqual(before, marketplace.read_bytes())
         self.assertFalse((self.home / "plugins").exists())
 
-    def test_helper_failure_rolls_back_managed_files_and_preserves_user_data(self):
-        skill = self.require_helpers()
-        initial = installer.prepare(self.source, self.home, skill)
+    def test_update_failure_rolls_back_managed_files_and_preserves_user_data(self):
+        initial = installer.prepare(self.source, self.home)
         target, marketplace = Path(initial["target"]), Path(initial["marketplace"])
         old_manifest = (target / ".codex-plugin/plugin.json").read_bytes()
         old_marketplace = marketplace.read_bytes()
         old_code = (target / "scripts/expectation.py").read_bytes()
         (target / "personal-notes.txt").write_text("keep")
         (self.source / "scripts/expectation.py").write_text("new code")
-        original_helper = installer.helper
+        def fail_last(path, content):
+            if path.name == "expectation.py" and content == b"new code":
+                raise OSError("Simulated storage failure")
+            distribution.replace_bytes(path, content)
 
-        def failing_cachebuster(skill_root, name, *args):
-            if name == "update_plugin_cachebuster.py":
-                raise distribution.DistributionError("simulated helper failure")
-            return original_helper(skill_root, name, *args)
-
-        with patch.object(installer, "helper", side_effect=failing_cachebuster):
-            with self.assertRaises(distribution.DistributionError):
-                installer.prepare(self.source, self.home, skill)
+        with patch.object(installer, "replace_bytes", side_effect=fail_last):
+            with self.assertRaises(OSError):
+                installer.prepare(self.source, self.home)
         self.assertEqual((target / ".codex-plugin/plugin.json").read_bytes(), old_manifest)
         self.assertEqual(marketplace.read_bytes(), old_marketplace)
         self.assertEqual((target / "scripts/expectation.py").read_bytes(), old_code)
@@ -214,10 +203,9 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(result["cli_exit_code"], 7)
 
     def test_missing_cli_reports_pending_not_installed(self):
-        skill = self.require_helpers()
         output = io.StringIO()
         with patch.object(installer.Path, "home", return_value=self.home), patch.object(installer.shutil, "which", return_value=None), contextlib.redirect_stdout(output):
-            code = installer.main(["--source", str(self.source), "--skill-root", str(skill)])
+            code = installer.main(["--source", str(self.source)])
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(output.getvalue())["status"], "prepared_pending_install")
 
@@ -226,11 +214,10 @@ class InstallerTests(unittest.TestCase):
         marketplace.parent.mkdir(parents=True)
         marketplace.write_text(json.dumps({"name": "bad;command", "plugins": []}))
         with self.assertRaises(distribution.DistributionError):
-            installer.prepare(self.source, self.home, self.require_helpers())
+            installer.prepare(self.source, self.home)
         self.assertFalse((self.home / "plugins").exists())
 
     def test_marketplace_symlink_is_rejected(self):
-        skill = self.require_helpers()
         outside = self.root / "outside"
         outside.mkdir()
         self.home.mkdir()
@@ -239,11 +226,10 @@ class InstallerTests(unittest.TestCase):
         except OSError:
             self.skipTest("OS does not permit symlink creation")
         with self.assertRaises(distribution.DistributionError):
-            installer.prepare(self.source, self.home, skill)
+            installer.prepare(self.source, self.home)
         self.assertEqual(list(outside.iterdir()), [])
 
     def test_target_symlink_is_rejected(self):
-        skill = self.require_helpers()
         outside = self.root / "outside"
         outside.mkdir()
         self.home.mkdir()
@@ -252,7 +238,7 @@ class InstallerTests(unittest.TestCase):
         except OSError:
             self.skipTest("OS does not permit symlink creation")
         with self.assertRaises(distribution.DistributionError):
-            installer.prepare(self.source, self.home, skill)
+            installer.prepare(self.source, self.home)
         self.assertEqual(list(outside.iterdir()), [])
         self.assertFalse((self.home / ".agents").exists())
 

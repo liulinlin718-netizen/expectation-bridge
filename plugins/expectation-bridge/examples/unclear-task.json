@@ -13,6 +13,6 @@
     "options": ["解决当前性能问题并验证", "整体排查并给出优先级建议"]
   },
   "plan": [],
-  "forecast": null,
+  "budget": null,
   "reason": "演示：预期范围与深度尚不明确"
 }

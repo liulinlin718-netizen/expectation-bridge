@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+- Use the full Codex skill name in every picker prompt. Add on-demand host diagnosis for disabled or duplicated installations, distinct skill settings and hook trust.
+- Support native root hook events without an explicit thread field when turn and rollout identity match. Ignore subagent markers and mismatches. Add a one-request hint for a leading plugin chip on compatible trusted hosts.
+- Add compact plan input, milestone updates and verified completion while keeping the previous record format. Hide expired or inactive countdowns. Separate task validation, budgets, persistence and views.
+- Keep optional learning local. Exclude scope changes, incomplete observations and revoked samples. Bound corrections and verify them against chronological controls.
+- Redesign the bilingual panel around the initial budget and scope question. Add a two-city demo, accessible controls, compact mode and small-screen checks.
+- Build reproducible plugin and marketplace archives without scaffolding dependencies. Verify generated docs, real CLI skill delivery and browser interaction in CI.
+
+**Upgrade** — The hook commands now use isolated Python. Review changed hooks in Codex before relying on automatic reminders. Explicit skill use remains available without hook trust. Existing records remain readable.
+
 ## 0.5.0
 
 - Make the first visible result an agreed delivery and time budget, or a focused scope question / named timing uncertainty, before substantive work. Reuse the existing plan and continue clear tasks without extra approval.

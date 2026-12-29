@@ -96,9 +96,11 @@ class Calibration:
                   and calibrated["coverage"] >= base["coverage"]
                   and calibrated["interval_score"] <= base["interval_score"])
         candidate, factor = None, 1.0
-        if raw and context["model"] != "unknown" and len(rows) >= MIN_SAMPLES:
+        if len(rows) >= MIN_SAMPLES:
             ratio = median(r["actual"] / ((r["raw_lo"] + r["raw_hi"]) / 2) for r in rows)
-            factor = math.exp((len(rows) / (len(rows) + 10)) * math.log(ratio))
+            # A few extreme outcomes must not turn a short plan into an implausible promise.
+            correction = math.exp((len(rows) / (len(rows) + 10)) * math.log(ratio))
+            factor = max(0.5, min(2.0, correction))
             candidate = {k: round(raw[k] * factor, 3) for k in ("min_seconds", "max_seconds")}
             if not all(math.isfinite(v) and v >= 0 for v in candidate.values()) or candidate["max_seconds"] <= 0:
                 candidate, factor, usable = None, 1.0, False
@@ -111,13 +113,13 @@ class Calibration:
     def sync(self, task, settings):
         budget = task.get("budget") or {}
         learning = budget.get("learning") or {}
-        if not settings.get("enabled") or learning.get("key") != settings.get("key"):
+        if not settings.get("enabled") or not learning.get("id") or learning.get("key") != settings.get("key"):
             return
         raw, shown = budget.get("initial_raw"), budget.get("initial_display")
         candidate = learning.get("candidate")
-        reason = learning.get("reason")
+        reason = "learning_stopped" if task.get("learning_stopped") else learning.get("reason")
         status, actual = ("excluded" if reason else "pending"), None
-        if task.get("finished_at"):
+        if task.get("finished_at") and not task.get("learning_stopped"):
             actual = task["clock"]["run_seconds"]
             reasons = list(task["clock"]["issues"])
             if task["status"] != "completed": reasons.append(task["status"])

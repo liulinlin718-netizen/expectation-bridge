@@ -1,7 +1,11 @@
 """Shared release allowlist and safe path checks (Python 3.10+, stdlib only)."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import tempfile
+import zipfile
 import re
 import stat
 from pathlib import Path
@@ -24,6 +28,10 @@ REQUIRED_FILES = (
     "skills/expectation-bridge/references/maintenance.md",
     "hooks/hooks.json",
     "scripts/expectation.py",
+    "scripts/host.py",
+    "scripts/record_model.py",
+    "scripts/plan_input.py",
+    "scripts/projections.py",
     "scripts/bridge_core.py",
     "scripts/budget.py",
     "scripts/calibration.py",
@@ -92,3 +100,53 @@ def release_files(source: Path) -> list[str]:
     if not isinstance(version, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]{0,127}", version):
         raise DistributionError("Manifest has an unsafe or missing version")
     return sorted(selected)
+
+
+def marketplace_entry() -> dict:
+    return {"name": PLUGIN_NAME,
+            "source": {"source": "local", "path": f"./plugins/{PLUGIN_NAME}"},
+            "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+            "category": "Productivity"}
+
+
+def marketplace_data(name: str) -> dict:
+    return {"name": name, "interface": {"displayName": "Expectation Bridge" if name == PLUGIN_NAME else "Personal"},
+            "plugins": []}
+
+
+def json_bytes(value) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def replace_bytes(path: Path, data: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".bridge-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def archive_files(root: Path, files: list[str], archive: Path) -> dict:
+    """One deterministic writer for the runtime and installable source marketplace."""
+    checksum = safe_path(archive.parent, archive.name + ".sha256")
+    fd, temp = tempfile.mkstemp(prefix=".release-", suffix=".zip", dir=archive.parent)
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
+            for relative in sorted(files):
+                info = zipfile.ZipInfo(f"{PLUGIN_NAME}/{relative}", date_time=(2020, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o100644 << 16
+                data = safe_path(root, relative).read_bytes()
+                if Path(relative).suffix.lower() != ".png":
+                    data = data.replace(b"\r\n", b"\n")
+                bundle.writestr(info, data)
+        digest = hashlib.sha256(Path(temp).read_bytes()).hexdigest()
+        os.replace(temp, archive)
+        replace_bytes(checksum, f"{digest}  {archive.name}\n".encode("ascii"))
+    finally:
+        Path(temp).unlink(missing_ok=True)
+    return {"archive": str(archive), "sha256": digest, "checksum": str(checksum), "files": len(files)}

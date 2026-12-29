@@ -1,6 +1,7 @@
 """Budget clocks and projections. No planner, model call or host control."""
 from __future__ import annotations
 
+import copy
 import math
 from datetime import datetime
 
@@ -30,17 +31,18 @@ def time_range(value):
 
 
 def context(value):
-    value = value or {}
+    value = {} if value is None else value
     if not isinstance(value, dict):
         raise ValueError("budget_context must be an object.")
     result = {key: value.get(key, default) for key, default in
               (("category", "other"), ("model", "unknown"), ("verification", "unknown"))}
-    if result["category"] not in {"bugfix", "feature", "documentation", "research", "other"}:
+    if result["category"] not in ("bugfix", "feature", "documentation", "research", "other"):
         raise ValueError("Unknown budget category.")
-    if result["verification"] not in {"none", "focused", "broad", "unknown"}:
+    if result["verification"] not in ("none", "focused", "broad", "unknown"):
         raise ValueError("Unknown verification level.")
     if not isinstance(result["model"], str) or not result["model"].strip() or len(result["model"]) > 128:
         raise ValueError("model must be a short runtime-provided identifier or unknown.")
+    result["model"] = result["model"].strip()
     return result
 
 
@@ -80,16 +82,24 @@ def project(task, now, enabled):
     values = clock_values(clock, now)
     elapsed = values["run_seconds"]
     forecast = task.get("forecast")
-    stale = bool(forecast and elapsed > forecast["max_seconds"] and task["status"] not in TERMINAL)
+    stale = bool(forecast and elapsed >= forecast["max_seconds"] and task["status"] not in TERMINAL)
     ticking = enabled and clock["mode"] == "running" and task["status"] not in TERMINAL
     remaining = None
     if ticking and forecast and not stale and not clock["needs_refresh"]:
         remaining = {key: max(0, forecast[key] - elapsed) for key in ("min_seconds", "max_seconds")}
-    return {"elapsed_seconds": elapsed, "wall_seconds": max(0, seconds_between(task["started_at"], task.get("finished_at") or now)),
+    status = task["status"]
+    if not enabled:
+        status = "disabled"
+    elif status not in TERMINAL | {"needs_clarification", "interrupted"}:
+        if clock["mode"] != "running":
+            status = clock["mode"]
+        elif stale or (forecast and clock["needs_refresh"]):
+            status = "forecast_stale"
+    return {"status": status, "elapsed_seconds": elapsed, "wall_seconds": max(0, seconds_between(task["started_at"], task.get("finished_at") or now)),
             "paused_seconds": values["pause_seconds"], "unknown_seconds": values["unknown_seconds"],
             "clock_running": ticking, "clock_mode": clock["mode"], "remaining_range": remaining,
             "forecast_stale": stale, "needs_refresh": clock["needs_refresh"],
-            "timing_complete": not clock["issues"]}
+            "timing_complete": not clock["issues"] and (task["status"] not in TERMINAL or task.get("timing_confirmed") is True)}
 
 
 def validate_clock(clock):
@@ -100,5 +110,54 @@ def validate_clock(clock):
         value = clock.get(key)
         if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
             raise ValueError("Invalid stored clock duration.")
+    if not isinstance(clock.get("needs_refresh"), bool):
+        raise ValueError("Invalid clock refresh state.")
     if not isinstance(clock.get("issues"), list) or any(not isinstance(x, str) for x in clock["issues"]):
         raise ValueError("Invalid stored clock issues.")
+
+
+def validate_budget(budget):
+    for key in ("raw", "initial_raw", "initial_display"):
+        time_range(budget[key])
+    context(budget["context"])
+    if not isinstance(budget["learning"], dict):
+        raise ValueError("Invalid learning metadata.")
+    if budget.get("estimate_timing", "unknown") not in ("before_work", "after_work_started", "unknown"):
+        raise ValueError("Invalid estimate timing.")
+    if budget.get("remaining") is not None:
+        time_range(budget["remaining"]["range"])
+
+
+def initial(now, raw, ctx, learning, timing):
+    shown = {**raw, **learning["candidate"]} if raw and learning["mode"] == "applied" else raw
+    return {"issued_at": now, "raw": raw, "initial_raw": copy.deepcopy(raw),
+            "initial_display": copy.deepcopy(shown), "context": ctx, "learning": learning,
+            "estimate_timing": timing, "scope_changed": False, "remaining": None}
+
+
+def revise(task, payload, expectation, now):
+    budget = task["budget"]
+    if "estimate_timing" in payload and payload["estimate_timing"] != budget.get("estimate_timing", "unknown"):
+        raise ValueError("The initial estimate timing is immutable.")
+    if "budget_context" in payload:
+        supplied = context(payload["budget_context"])
+        if supplied["model"] == "unknown":
+            supplied["model"] = budget["context"]["model"]
+        if supplied != budget["context"]:
+            raise ValueError("Keep the original budget_context for this task.")
+    if any(task["expectation"][k] != expectation[k] for k in ("outcome", "scope", "depth")):
+        budget["scope_changed"] = True
+        task["clock"]["needs_refresh"] = True
+    forecast = task["forecast"]
+    if "budget" in payload and payload["budget"] != budget["raw"]:
+        forecast = time_range(payload["budget"])
+        budget.update(raw=forecast, remaining=None)
+        task["clock"]["needs_refresh"] = forecast is None
+    if "remaining" in payload:
+        remaining = time_range(payload["remaining"])
+        anchor = clock_values(task["clock"], now)["run_seconds"]
+        budget["remaining"] = {"range": remaining, "anchor_seconds": anchor, "at": now}
+        forecast = ({**remaining, **{k: anchor + remaining[k] for k in ("min_seconds", "max_seconds")}}
+                    if remaining else None)
+        task["clock"]["needs_refresh"] = remaining is None
+    return forecast

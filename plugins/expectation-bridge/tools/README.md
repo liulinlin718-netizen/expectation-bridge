@@ -1,77 +1,28 @@
-# Distribution tools
+# Distribution and validation
 
-Python 3.10 or later is required. These scripts use only the Python standard library.
-
-## Build
-
-From the extracted project root:
-
-```text
-python tools/package.py
-```
-
-This creates `dist/expectation-bridge-VERSION.zip`, `.zip.sha256`, and the standalone offline `expectation-bridge-demo.html`. The HTML embeds the same dashboard renderer, styles and preset demo module; it needs only a browser. ZIP entries are explicitly allowlisted in `distribution.py`; working data, chat state, tests, caches, credentials, and arbitrary new files are not recursively included. Timestamps and entry order are stable. Adding a release file requires reviewing that allowlist. A checksum detects corruption; it is not a publisher signature.
+Run from the directory containing `.codex-plugin/`, `scripts/` and `tools/`. All shipped Python commands require Python 3.10+ and use the standard library.
 
 ## Install
 
-### Public native marketplace
+For routine use, follow the [Git marketplace instructions](../README.md#install). Two downloads serve different layouts.
 
-From the root of the public source repository (which contains `.agents/plugins/marketplace.json` and `plugins/expectation-bridge/`):
+- **Source ZIP** contains a native marketplace. Register the unpacked directory containing `.agents/plugins/marketplace.json` with `codex plugin marketplace add <directory>`. Keep it available after installation.
+- **Plugin ZIP** contains a single plugin. From its unpacked root, `python tools/install.py --dry-run` previews the personal marketplace changes. `python tools/install.py` prepares them and invokes Codex. Use one marketplace source at a time.
 
-```text
-codex plugin marketplace add .
-codex plugin add expectation-bridge@expectation-bridge
+The personal installer preserves unrelated entries and extra files. It rejects conflicting plugin sources and unsafe paths. It stages known files, replaces them individually and restores previous contents if the copy fails. Re-running an update uses a content fingerprint so Codex can identify changes.
+
+`--prepare-only` stages the files without running Codex. `--home <sandbox-directory>` always means preparation in a test directory. The installer exits 0 for a successful preview or verified install, 2 for prepared or attention required, and 1 for a failure. Check the reported status. Preparation alone does not enable a plugin.
+
+## Build and verify
+
+```sh
+python tools/package.py
+python tools/public_repo.py --output dist/review/source
+python tools/check_codex.py
 ```
 
-This native path needs Codex and Python; end users do not need official developer helpers. The plugin ZIP contains only the payload; use the source ZIP for the complete local marketplace.
+- `package.py` builds the plugin ZIP, SHA-256 sidecar and offline HTML. The plugin ZIP excludes source-only tests and native smoke tools.
+- `public_repo.py` requires a source checkout and an empty output directory. It generates the market, rebased root docs, GitHub Pages file, tests and source ZIP. The ZIP and checksum are placed next to the output directory. Use `--check` from a marketplace checkout to verify generated files.
+- `check_codex.py` requires the native Codex CLI. Use Python 3.14 for zstd support. Supply `--codex <executable>` to test an alternate binary. It installs the exported archive in a temporary profile and counts skill bodies sent to a local Responses fixture. No actual model is evaluated or paid for. It also checks discovery, an independent disabled skill, isolation and completion semantics.
 
-### Personal developer installation
-
-The installer requires a locally installed **official `plugin-creator` skill**, including its scaffold, identifier validation, marketplace-name reader, and cachebuster scripts. The installer locates it under `CODEX_HOME/skills/.system/plugin-creator` or `CODEX_HOME/skills/plugin-creator` (`CODEX_HOME` defaults to `~/.codex`). If discovery fails, pass `--skill-root PATH`. Missing helpers cause a clear failure before writes.
-
-The official helpers are deliberately not bundled: their redistribution license has not been established. Consequently this is a single-entry installer, **not a completely self-contained installation dependency bundle**. Plugin runtime does not need those helpers.
-
-```text
-python tools/install.py --dry-run
-python tools/install.py
-```
-
-The default flow prepares `~/.agents/plugins/marketplace.json` using the official scaffold and places source files at `~/plugins/expectation-bridge`. The scaffold's `./plugins/expectation-bridge` source path is relative to the personal marketplace root (the home directory), not to the directory containing `marketplace.json`. This personal marketplace is discovered automatically. It then invokes the public CLI command `codex plugin add expectation-bridge@MARKETPLACE_NAME`. It never edits Codex `config.toml` or global `AGENTS.md` and never runs `codex plugin marketplace add` for this default path.
-
-Use `--prepare-only` if you want to complete installation in the Codex UI. JSON output includes a `view_url`. Without a Codex CLI, the result is `prepared_pending_install`, with exit code **2**, not a success claim. An existing entry with a different source is rejected instead of being repointed. Other marketplace entries and metadata are preserved. Updates overlay only allowlisted files, preserve unknown files, and use the official version-cachebuster helper before native reinstall. No recursive deletion is performed.
-
-| Exit | Meaning |
-| --- | --- |
-| 0 | Dry run validated, or native Codex installer returned success; inspect `status` |
-| 1 | Validation, preparation, or native installation failed |
-| 2 | Files/marketplace prepared; UI/native installation remains outstanding |
-
-Native installer success does not prove hook trust or host behavior. In the same CLI profile, open `/hooks`, review the four plugin command hooks, and trust the definitions you accept; changed definitions need review again. `enabled: true` with `trustStatus: untrusted` is discovery, not automatic execution. Open a new Codex task after installing/updating, then explicitly invoke `$expectation-bridge 开启预期桥。`. Use `$expectation-bridge 关闭预期桥。` to stop recording and feedback, or `$expectation-bridge 查看状态。` for a read-only check. The plugin is available globally; installation does not activate every task. Trusted hooks are still dispatched by the host for inactive tasks.
-
-## Safe sandbox verification
-
-```text
-python tools/install.py --home PATH_TO_TEMPORARY_HOME
-```
-
-`--home` only prepares that sandbox and **never runs the Codex CLI**, even when one is found. It cannot equal the real home. No UI installation is claimed; expected exit is 2. Development uses temporary directories and never installs into the user's real profile. `--dry-run` makes no writes, including no sandbox creation.
-
-## Export a public source repository
-
-Maintainers with the official `plugin-creator` skill can run this from the plugin source directory:
-
-```text
-python tools/public_repo.py --output dist/public-repository
-```
-
-The destination must be empty. Export uses the official scaffold to create a separate `expectation-bridge` marketplace, then copies explicitly allowed source, tests and contribution files. It writes a reproducible source ZIP and checksum beside the destination. It excludes local validation history, state, screenshots other than the designated public demo, caches and unrelated workspace files. No developer helper code is redistributed.
-
-The public repository puts the plugin under `plugins/expectation-bridge/` and GitHub workflows at its root. Export can also be rerun from that nested plugin source into a new empty destination.
-
-## Uninstall
-
-Use Codex's native plugin removal UI/command for the installed plugin. Confirm the command spelling with your installed `codex plugin --help`; this package does not provide a guessed recursive-delete uninstaller. Plugin removal and deleting saved local progress data are separate decisions. Disable the active task with the plugin's `off` command before removal if needed. Unknown files in the prepared plugin directory are retained during updates.
-
-## Sources
-
-Installer integration follows the locally supplied official `plugin-creator/SKILL.md` and `references/installing-and-updating.md`. Public extension documentation: https://learn.chatgpt.com/docs/build-plugins . No helper source code is copied into this distribution.
+For host troubleshooting see [usage](../docs/LAUNCH.md) and [the release checklist](../docs/RELEASE_CHECKS.md).

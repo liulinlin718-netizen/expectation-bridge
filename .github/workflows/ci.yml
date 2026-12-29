@@ -44,8 +44,27 @@ jobs:
         run: node --check web/app.js
       - name: Check demo JavaScript
         run: node --check web/demo.js
+      - name: Verify the marketplace, root docs and Pages output
+        run: python tools/public_repo.py --check
       - name: Build plugin ZIP and offline demo
         run: python tools/package.py
+      - name: Run native discovery and skill delivery against a loopback fixture
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund @openai/codex@0.180.0
+          python tools/check_codex.py
+      - name: Exercise the same standalone demo that users download
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        shell: bash
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund @playwright/cli@0.1.21
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist &
+          server=$!
+          trap 'playwright-cli -s=demo close || true; kill "$server" || true' EXIT
+          playwright-cli -s=demo open http://127.0.0.1:8765/expectation-bridge-demo.html --browser=chrome
+          result=$(playwright-cli -s=demo run-code --filename=tests/browser.js --raw)
+          echo "$result"
+          grep -Fq "All dashboard scenarios passed" <<< "$result"
       - name: Upload build artifacts
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
         uses: actions/upload-artifact@v4

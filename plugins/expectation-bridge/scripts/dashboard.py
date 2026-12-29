@@ -145,11 +145,12 @@ def create_server(data_dir: Path, thread_id: str, port: int = 0, *, token: str |
     if not 0 <= port <= 65535:
         raise ValueError("Port must be between 0 and 65535")
     if state_provider is None:
-        from bridge_core import Store, build_view
+        from bridge_core import Store
+        from projections import panel_view
         store = Store(Path(data_dir))
         def state_provider():
             state = store.read(thread_id)
-            view = build_view(state)
+            view = panel_view(state)
             # Learning queries are opt-in, and never expose other conversations.
             if state["enabled"] and state.get("learning", {}).get("enabled"):
                 import sqlite3

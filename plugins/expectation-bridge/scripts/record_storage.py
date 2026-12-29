@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 import re
 import stat
 
 from bridge_core import BridgeError, MAX_BYTES, SCHEMA_VERSION, Store, legacy_data_dir, validate_state
+from record_model import parse_json
 
 
 def checked_path(path):
@@ -36,24 +36,13 @@ def storage_info(data_dir, thread_id=None):
     return info
 
 
-def _strict_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise BridgeError("Duplicate JSON key in source record: " + key)
-        result[key] = value
-    return result
-
-
 def read_record(path):
     checked_path(path)
     with path.open("rb") as handle:
         raw = handle.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise BridgeError("Source record exceeds the 2 MiB size limit.")
-    def invalid_number(value):
-        raise BridgeError("Non-finite JSON number: " + value)
-    state = json.loads(raw.decode("utf-8"), object_pairs_hook=_strict_object, parse_constant=invalid_number)
+    state = parse_json(raw.decode("utf-8"))
     validate_state(state)
     thread = state["thread_id"]
     if path.name != Store(path.parent.parent)._path(thread).name:
@@ -66,12 +55,13 @@ def restored_state(state):
     restored["schema_version"] = SCHEMA_VERSION
     # A saved turn binding is not evidence of a live turn in a new installation.
     restored["active_turn_id"] = None
+    restored.pop("observed_model", None)
     if restored.get("task"):
         restored["task"]["turn_id"] = None
         task = restored["task"]
         if task.get("clock") and task["clock"]["mode"] != "finished":
             from budget import transition
-            transition(task, "unknown", task["updated_at"], "Restored record; current execution is unconfirmed")
+            transition(task, "unknown", task["clock"]["at"], "Restored record; current execution is unconfirmed")
     if restored.get("activity_state") not in {"completed", "interrupted", "turn_stopped"}:
         restored["activity_state"] = "unknown"
     return restored

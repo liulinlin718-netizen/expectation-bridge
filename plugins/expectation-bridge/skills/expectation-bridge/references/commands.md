@@ -1,78 +1,53 @@
-# Normal commands
+# Controller
 
-Python 3.10+, standard library only. `<root>` is the absolute plugin directory, two levels above this skill. Commands use the actual independent CODEX_THREAD_ID automatically.
+Use Python 3.10+ with the installed plugin's absolute `scripts/expectation.py` path at the plugin root, two levels above this Skill directory. Do not search the user's project for a copy. `<cli>` below stands for `python "<plugin root>/scripts/expectation.py"`. Use the host's CODEX_THREAD_ID. Without it, keep the verbal alignment and say local recording is unavailable. Never supply a guessed ID. Hooks are optional.
+
+## Quick controls
 
 ```text
-python "<root>/scripts/expectation.py" activate
-python "<root>/scripts/expectation.py" off
-python "<root>/scripts/expectation.py" --compact status
-python "<root>/scripts/expectation.py" --brief record --input <initial-plan-json>
-python "<root>/scripts/expectation.py" --compact record --input <update-json>
-python "<root>/scripts/expectation.py" --compact finish --input <json-file>
-python "<root>/scripts/expectation.py" panel
+<cli> --compact activate
+<cli> --compact status
+<cli> --compact off
+<cli> panel
 ```
 
-Compact replies contain revision, status, budget seconds and learning state without history. Omit --compact for requested details or conflict reconciliation. --input - accepts stdin; otherwise write UTF-8 JSON in an allowed temporary directory. Never interpolate user text into shell code.
+Check status for the current chat only. `last_hook_at` reports a past event, not a guarantee about the next turn. `--brief status` returns a current remaining range when available. Off stops tracking without cancelling the original task. When re-enabled, resume matching work with a fresh estimate. Only close an unfinished task on explicit cancellation or failure. For the read-only panel use the host's background facility (hidden window on Windows). Open the returned loopback URL for the user. Its fragment is a private credential. A floating view requires browser support.
 
-## Initial plan and budget
+## Start a task
 
-Use the existing plan before substantive work. `--brief` combines the record with a small presentation payload; no second estimator call. Tell the user its delivery, returned time range and basis in normal commentary before proceeding. For `action: ask`, use the normal question tool; recording a question does not ask it. These numbers are examples, not a default budget.
+Send a UTF-8 JSON object on stdin, or use `--input <file>` in an allowed temporary location. Never interpolate arbitrary user text as shell code.
+
+```text
+<cli> start --activate --before-work
+```
+
+Include `--activate` only on an explicit enable request. Omit it when already enabled. Use `--before-work` only for a budget made before substantive execution. Omission excludes the task from calibration.
 
 ```json
-{
-  "task_id": "login-fix", "title": "修复登录故障",
-  "estimate_timing": "before_work",
-  "expectation": {
-    "outcome": "恢复登录", "scope": "当前登录故障", "depth": "修复并验证",
-    "evidence": ["用户明确要求修复登录并验证流程"], "unresolved": []
-  },
-  "clarification": null,
-  "plan": [
-    {"id": "fix", "label": "修复", "status": "in_progress"},
-    {"id": "verify", "label": "验证", "status": "pending"}
-  ],
-  "budget": {"min_seconds": 480, "max_seconds": 900, "basis": "原计划包括局部修复及相关验证"},
-  "budget_context": {"category": "bugfix", "model": "unknown", "verification": "focused"},
-  "reason": "首次计划预算"
-}
+{"outcome":"Restore login","scope":"Password sign-in","depth":"Fix and verify valid and invalid input","steps":["Repair","Run focused tests"],"minutes":[8,15],"basis":"One login flow and focused regression tests","category":"bugfix","verification":"focused"}
 ```
 
-Budget starts at the first record and covers subsequent delivery; known pauses are excluded. Earlier planning is not measured. Category: bugfix, feature, documentation, research or other. Verification: none, focused, broad or unknown. Use a runtime-provided model identifier only, otherwise unknown. Verified hook metadata may fill this automatically. Do not inspect private settings or make model calls to get it.
+Use the actual plan and a justified range. This example is not a default. Steps are optional. Set `minutes` to null if unknown, and use `basis` to explain what must be checked. Choose category bugfix, feature, documentation, research or other. Verification can be none, focused, broad or unknown. Supply `model` only if the host provides a reliable model identifier. Never infer it or read private configuration.
 
-Unknown estimate: budget null. Unclear deliverable: leave unknown expectation fields empty, list the material choice in unresolved, set clarification to `{"question":"One deliverable question","options":["Concrete outcome A","Concrete outcome B"]}` and budget null. These two options describe delivery choices, not technical facts.
+Turn `briefing` into one concise user-facing progress message before work. The response uses **seconds**. Do not multiply a calibrated estimate again. Save the returned task_id and revision. A closed task can be followed directly by a new start.
 
-`estimate_timing` describes when the first estimate was made: `before_work`, `after_work_started`, or `unknown` (default). It is an agent declaration, not independent proof of execution order. It is immutable for a task. Only `before_work` is eligible for calibration. If you began substantial work first, say so and use `after_work_started`; do not manufacture a start budget at completion. An unknown range must be explained to the user immediately, with the next useful investigation step.
+Ask scope questions directly. To show one in the panel when requested, use `start` with just `{"question":"Which version?","options":["Working preview","Tested implementation"]}`. Omit options for an open question, or supply two or more distinct choices. After the reply, include the returned revision as `expected_revision` in the resolved start. Waiting for clarification is excluded.
 
-## Updates, waits and remaining time
+## Changes and delivery
 
-Retain task_id, submit the current plan/expectation and include expected_revision from the last result. Re-send the original uncalibrated budget for an ordinary milestone. Identical content is a no-op. Keep original context metadata; do not change initial model/category mid-task. If metadata was omitted, keep omitting it.
+Use the exact returned task_id and revision. On conflict, read full `status` and reconcile. Do not replace existing work blindly. For a matching active task, continue with `update`. The examples below show separate calls.
 
-Record waiting with activity waiting and a reason explaining the needed user action; manual pause uses activity paused. Resume with activity running and a new remaining range (or null), keeping the original budget. Remaining is anchored to this update, never interpreted as an initial total. Merge these fields into the current full record:
-
-```json
-{"remaining":{"min_seconds":120,"max_seconds":300,"basis":"只剩相关验证与交付"},"activity":"running"}
+```text
+<cli> update
+{"task_id":"id","expected_revision":1,"done":1,"reason":"Repair ready for tests"}
+<cli> update
+{"task_id":"id","expected_revision":2,"activity":"waiting","reason":"Need an account choice"}
+<cli> --brief update
+{"task_id":"id","expected_revision":3,"activity":"running","remaining_minutes":[2,4],"reason":"Only regression checks remain"}
+<cli> --compact finish
+{"task_id":"id","expected_revision":4,"completed_steps":["1","2"],"evidence":["Both sign-in paths passed"],"timing_complete":true}
 ```
 
-Refresh only on meaningful changes. Keep approved scope changes explicit; the initial sample then becomes unsuitable for same-scope calibration. An initial unknown budget stays unknown in accuracy statistics even if a later estimate becomes possible.
+`done` counts completed steps in order. To revise the original plan include `steps` and `done`, and explicitly update changed scope, outcome or depth. Waiting or paused activity freezes execution time. Resume with running and a new remaining range or null. Unknown intervals disqualify learning. Only set timing_complete when execution and all pauses were observed. List every agreed step ID in order on finish (numbered from "1" for start). No steps means an empty list. For cancellation or failure use `--compact close` with task_id, expected_revision, reason and status cancelled or failed.
 
-## Completion and cancellation
-
-One finish call can mark the existing stages complete and submit evidence:
-
-```json
-{
-  "task_id":"login-fix", "expected_revision":1,
-  "plan":[{"id":"fix","label":"修复","status":"completed"},{"id":"verify","label":"验证","status":"completed"}],
-  "evidence":["相关回归测试通过"], "timing_complete":true
-}
-```
-
-Use timing_complete true only when the interval was observed and pauses recorded; omit otherwise. It cannot override known gaps. Finish cannot remove stages or change labels. Scope changes go through record first. Follow-ups after completion use a new task_id.
-
-For genuine cancellation/failure: `--compact close --input <json-file>` with task_id, expected_revision, status (cancelled or failed) and reason. An ordinary turn ending is neither.
-
-## Panel
-
-Run panel with the host's background/terminal facility and open the returned localhost URL. Windows Start-Process uses -WindowStyle Hidden. The panel is read-only, bound to this conversation and does not enable recording. Its URL fragment token is a local access credential; do not share it. Floating mode is user-triggered and falls back to a browser window.
-
---data-dir is an optional absolute prefix override shared by CLI, hooks and panel. --thread is for synthetic tests only. Persistence and upgrade details: [maintenance.md](maintenance.md).
+The full 0.5 `record` command still accepts the original plan and seconds-based budget, including named step IDs and non-sequential progress. Use `status` for the saved structure. Legacy forecast-only records keep their original time basis.

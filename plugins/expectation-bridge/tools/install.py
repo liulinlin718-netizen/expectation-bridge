@@ -1,52 +1,21 @@
 #!/usr/bin/env python3
-"""Prepare the personal marketplace, then use the native Codex installer.
-
-The official plugin-creator helpers are an explicit installation dependency.
-They are NOT redistributed here because their redistribution license is unknown.
---home is a preparation-only sandbox: it never invokes the Codex CLI.
-"""
+"""Prepare an isolated or personal marketplace. Only a real install invokes Codex."""
 from __future__ import annotations
 
 import argparse
 import json
-import os
+import hashlib
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
-from distribution import DistributionError, PLUGIN_NAME, release_files, safe_path
-
-HELPERS = (
-    "create_basic_plugin.py", "identifier_validation.py", "read_marketplace_name.py",
-    "update_plugin_cachebuster.py",
+from distribution import (
+    DistributionError, PLUGIN_NAME, json_bytes, marketplace_data, marketplace_entry,
+    release_files, replace_bytes, safe_path,
 )
-
-
-def locate_skill(explicit: Path | None = None) -> Path:
-    if explicit is not None:
-        candidates = [explicit]
-    else:
-        codex_home = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex")))
-        candidates = [codex_home / "skills/.system/plugin-creator", codex_home / "skills/plugin-creator"]
-    for candidate in candidates:
-        if all((candidate / "scripts" / name).is_file() for name in HELPERS):
-            return candidate.absolute()
-    raise DistributionError("Official plugin-creator helpers were not found. Install that skill or pass --skill-root PATH; nothing was installed.")
-
-
-def helper(skill: Path, name: str, *args: object) -> str:
-    result = subprocess.run(
-        [sys.executable, str(skill / "scripts" / name), *map(str, args)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-    )
-    if result.returncode:
-        raise DistributionError(f"Official helper {name} failed: {(result.stderr or result.stdout).strip()}")
-    return result.stdout.strip()
 
 
 def native_install(command: list[str]) -> tuple[dict, int]:
@@ -57,13 +26,15 @@ def native_install(command: list[str]) -> tuple[dict, int]:
         return {"status": "install_failed", "error": str(exc)}, 1
     if result.returncode:
         return {"status": "install_failed", "cli_exit_code": result.returncode, "detail": (result.stderr or result.stdout).strip()}, 1
-    return {
-        "status": "installed", "detail": result.stdout.strip(),
-        "next_step": "Start a new Codex task. Hook trust may require host approval. Activate only the desired task with $expectation-bridge.",
-    }, 0
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from host import check_host
+    report = check_host()
+    ready = report["status"] in ("discovered", "explicit_only") and report.get("plugin_id") == command[-1]
+    return {"status": "installed" if ready else "installed_needs_attention", "host": report,
+            "next_step": report["next_step"]}, 0 if ready else 2
 
 
-def prepare(source: Path, home: Path, skill: Path, *, dry_run: bool = False) -> dict:
+def prepare(source: Path, home: Path, *, dry_run: bool = False) -> dict:
     source, home = source.absolute(), home.absolute()
     files = release_files(source)
     marketplace = safe_path(home, ".agents/plugins/marketplace.json")
@@ -74,11 +45,13 @@ def prepare(source: Path, home: Path, skill: Path, *, dry_run: bool = False) -> 
         raise DistributionError("Source must be separate from the installation target")
     if target.is_file():
         raise DistributionError("Installation target is a file")
-    marketplace_name, existing_entry = "personal", None
+    payload = marketplace_data("personal")
+    existing_entry = None
     if marketplace.exists():
-        marketplace_name = helper(skill, "read_marketplace_name.py", "--marketplace-path", marketplace)
         payload = json.loads(marketplace.read_text(encoding="utf-8"))
-        entries = payload.get("plugins", [])
+        if not isinstance(payload, dict):
+            raise DistributionError("Marketplace must be an object")
+        entries = payload.get("plugins")
         if not isinstance(entries, list):
             raise DistributionError("Marketplace plugins must be a list")
         matches = [item for item in entries if isinstance(item, dict) and item.get("name") == PLUGIN_NAME]
@@ -88,7 +61,8 @@ def prepare(source: Path, home: Path, skill: Path, *, dry_run: bool = False) -> 
             existing_entry = matches[0]
             if existing_entry.get("source") != {"source": "local", "path": f"./plugins/{PLUGIN_NAME}"}:
                 raise DistributionError("Existing plugin uses a different source; resolve that mismatch before installing")
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", marketplace_name):
+    marketplace_name = payload.get("name")
+    if not isinstance(marketplace_name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", marketplace_name):
         raise DistributionError("Invalid marketplace identifier")
     target_manifest = safe_path(target, ".codex-plugin/plugin.json")
     if target_manifest.exists():
@@ -109,43 +83,32 @@ def prepare(source: Path, home: Path, skill: Path, *, dry_run: bool = False) -> 
     }
     if dry_run:
         return result
-    # Back up only managed files. Never delete the destination or user-owned data.
-    previous_marketplace = marketplace.read_bytes() if marketplace.exists() else None
-    previous_files = {}
-    for relative in set(files) | {".codex-plugin/plugin.json"}:
-        destination = safe_path(target, relative)
-        previous_files[relative] = destination.read_bytes() if destination.is_file() else None
+    # Stage known files only. Write the marketplace last so a failed copy does not register the plugin.
+    staged = {safe_path(target, name): safe_path(source, name).read_bytes() for name in files}
+    if existing_entry:
+        manifest = json.loads(staged[target_manifest])
+        version = manifest["version"].split("+", 1)[0]
+        fingerprint = hashlib.sha256()
+        for path, content in staged.items():
+            fingerprint.update(path.relative_to(target).as_posix().encode() + b"\0" + hashlib.sha256(content).digest())
+        manifest["version"] = f"{version}+codex.{fingerprint.hexdigest()[:12]}"
+        staged[target_manifest] = json_bytes(manifest)
+    else:
+        payload["plugins"].append(marketplace_entry())
+        staged[marketplace] = json_bytes(payload)
+    previous = {}
     try:
-        if existing_entry is None:
-            args = [PLUGIN_NAME, "--path", target.parent, "--with-marketplace", "--marketplace-path", marketplace]
-            if target_manifest.exists():
-                args.append("--force")
-            helper(skill, "create_basic_plugin.py", *args)
-        for relative in files:
-            destination = safe_path(target, relative)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            descriptor, temporary = tempfile.mkstemp(prefix=".install-", dir=destination.parent)
-            try:
-                with os.fdopen(descriptor, "wb") as stream:
-                    stream.write(safe_path(source, relative).read_bytes())
-                os.replace(temporary, destination)
-            finally:
-                Path(temporary).unlink(missing_ok=True)
-        if existing_entry is not None:
-            helper(skill, "update_plugin_cachebuster.py", target)
-    except Exception:
-        for relative, content in previous_files.items():
-            destination = safe_path(target, relative)
-            if content is None:
-                destination.unlink(missing_ok=True)
+        for path, content in staged.items():
+            original = path.read_bytes() if path.exists() else None
+            if content != original:
+                replace_bytes(path, content)
+                previous[path] = original
+    except OSError:
+        for path, original in reversed(previous.items()):
+            if original is None:
+                path.unlink(missing_ok=True)
             else:
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_bytes(content)
-        if previous_marketplace is None:
-            marketplace.unlink(missing_ok=True)
-        else:
-            # Roll back the exact original bytes, never synthesize an entry.
-            marketplace.write_bytes(previous_marketplace)
+                replace_bytes(path, original)
         raise
     result["next_step"] = "Prepared / awaiting UI installation. Open view_url in Codex and install; preparation is not activation."
     return result
@@ -154,7 +117,6 @@ def prepare(source: Path, home: Path, skill: Path, *, dry_run: bool = False) -> 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--skill-root", type=Path, help="Official plugin-creator skill root")
     parser.add_argument("--dry-run", action="store_true", help="Validate and print intended operations, without writes")
     parser.add_argument("--home", type=Path, help="Preparation-only sandbox home; never runs Codex")
     parser.add_argument("--prepare-only", action="store_true", help="Prepare the personal marketplace for installation in the Codex UI")
@@ -162,8 +124,7 @@ def main(argv=None) -> int:
     try:
         if args.home is not None and args.home.resolve() == Path.home().resolve():
             raise DistributionError("--home must be a sandbox directory different from your real home")
-        skill = locate_skill(args.skill_root)
-        result = prepare(args.source, args.home or Path.home(), skill, dry_run=args.dry_run)
+        result = prepare(args.source, args.home or Path.home(), dry_run=args.dry_run)
         if args.dry_run:
             exit_code = 0
         elif args.home is not None or args.prepare_only:

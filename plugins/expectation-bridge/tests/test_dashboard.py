@@ -157,6 +157,9 @@ class CoreDashboardIntegrationTests(unittest.TestCase):
                 first = get_state()
                 self.assertEqual(first["task"]["title"], payload["title"])
                 self.assertEqual(first["total_steps"], 1)
+                self.assertNotIn("task_id", first["task"])
+                self.assertNotIn("plan", first["task"]["revisions"][0])
+                self.assertNotIn("expectation", first["task"]["revisions"][0])
                 payload["plan"][0]["status"] = "completed"
                 payload["reason"] = "验证已经通过"
                 payload["expected_revision"] = 1
@@ -167,6 +170,7 @@ class CoreDashboardIntegrationTests(unittest.TestCase):
                 self.assertEqual(finished["completed_steps"], 1)
                 store.disable("http-thread")
                 self.assertFalse(get_state()["enabled"])
+                self.assertIsNone(get_state()["task"])
             finally:
                 server.shutdown()
                 server.server_close()
