@@ -1,5 +1,6 @@
 """The normal path from a selected skill to the next estimate in the same chat."""
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -62,6 +63,12 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(self.cli("--compact", "off")["enabled"])
         self.assertEqual(self.cli("start", data=PLAN, code=2)["error"], "invalid_input")
         self.assertFalse(self.cli("--compact", "status")["enabled"])
+
+    def test_nonfinite_json_values_are_rejected_even_when_overflow_is_implicit(self):
+        from record_model import parse_json
+        for value in ("1e999", "-1e999", "NaN", "Infinity"):
+            with self.subTest(value=value), self.assertRaises(BridgeError):
+                parse_json('{"budget":' + value + '}')
 
     def test_bad_start_cannot_enable_or_write_a_partial_plan(self):
         invalid = [{**PLAN, "minutes": [5, 3]}, {**PLAN, "minutes": [True, 4]},
@@ -176,6 +183,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertIsNone(expired["budget"])
         self.assertEqual(expired["status"], "forecast_stale")
         self.assertIsNone(compact_view(self.store.disable("A"))["budget"])
+
+    def test_live_status_does_not_copy_plan_or_revision_history(self):
+        with patch("bridge_core.utc_now", return_value=moment(0)):
+            state = self.store.start("A", PLAN, activate=True, before_work=True)
+        view = build_view(state, datetime.fromisoformat(moment(75)))
+        with patch("projections.copy.deepcopy", side_effect=AssertionError("unexpected history copy")):
+            self.assertEqual(compact_view(state, moment(75))["status"], view["status"])
+            self.assertEqual(briefing(state, moment(75))["time_range"]["max_seconds"],
+                             view["remaining_range"]["max_seconds"])
 
     def test_history_is_bounded_without_losing_first_estimate(self):
         from bridge_core import MAX_REVISIONS

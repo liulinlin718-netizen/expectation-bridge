@@ -2,7 +2,6 @@
 """CLI and fail-open Codex hooks for Expectation Bridge."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
 from pathlib import Path
@@ -10,10 +9,10 @@ import sys
 
 # runpy (used by cross-shell plugin hooks) does not add this file's directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bridge_core import Store, default_data_dir
-from projections import briefing, build_view, compact_view
-from record_model import BridgeError, BusyError, ConflictError, MAX_BYTES, parse_json, utc_now, validate_thread
-from record_storage import migrate_records, storage_info
+from record_model import (
+    BridgeError, BusyError, ConflictError, MAX_BYTES, default_data_dir,
+    parse_json, record_path, utc_now, validate_thread,
+)
 
 
 def read_input(path):
@@ -78,6 +77,13 @@ def handle_hook(store, payload):
         return None
     if name == "PostToolUse" and payload.get("tool_name") != "update_plan":
         return None
+    if store is None:
+        directory = default_data_dir()
+        if not record_path(directory, thread_id).is_file() and not (
+                name == "UserPromptSubmit" and selected_plugin(payload.get("prompt"))):
+            return None
+        from bridge_core import Store
+        store = Store(directory)
     event = {"name": name}
     if payload.get("thread_id") is None and not os.environ.get("CODEX_THREAD_ID"):
         event["require_bound_turn"] = name != "UserPromptSubmit"
@@ -109,6 +115,7 @@ def handle_hook(store, payload):
 
 
 def make_parser():
+    import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--thread", help="Independent thread id for manual use/testing; defaults to CODEX_THREAD_ID")
@@ -137,18 +144,34 @@ def make_parser():
     return parser
 
 
+def run_hook(data_dir=None):
+    try:
+        store = None
+        if data_dir is not None:
+            from bridge_core import Store
+            store = Store(data_dir)
+        result = handle_hook(store, read_input("-"))
+        if result:
+            emit(result)
+    except Exception:
+        # A host callback cannot block work or disclose input/state on failure.
+        pass
+    return 0
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["hook"]:
+        # Most dispatched hooks have no active record. Avoid the CLI parser,
+        # workflow, projection, storage and learning imports on that path.
+        return run_hook()
+    from bridge_core import Store
+    from projections import briefing, build_view, compact_view
+    from record_storage import migrate_records, storage_info
+
     args = make_parser().parse_args(argv)
     if args.command == "hook":
-        try:
-            store = Store(args.data_dir or default_data_dir())
-            result = handle_hook(store, read_input("-"))
-            if result:
-                emit(result)
-        except Exception:
-            # Hooks cannot block the harness or leak input/state on errors.
-            pass
-        return 0
+        return run_hook(args.data_dir)
     try:
         store = Store(args.data_dir or default_data_dir())
         if args.command == "migrate":

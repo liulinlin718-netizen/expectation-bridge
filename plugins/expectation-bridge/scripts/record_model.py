@@ -1,10 +1,12 @@
 """Record types, input normalization and on-disk compatibility."""
 from __future__ import annotations
 
+import hashlib
 import json
+import math
+import os
 from datetime import datetime, timezone
-
-import budget as budgets
+from pathlib import Path
 
 SCHEMA_VERSION = 2
 MAX_BYTES = 2 * 1024 * 1024
@@ -46,6 +48,23 @@ def validate_thread(thread_id):
     return thread_id
 
 
+def default_data_dir():
+    explicit = os.environ.get("EXPECTATION_BRIDGE_DATA")
+    if explicit:
+        selected = Path(explicit).expanduser()
+        if not selected.is_absolute():
+            raise BridgeError("EXPECTATION_BRIDGE_DATA must be an absolute path shared by CLI and hooks.")
+        return selected
+    # Normal agent commands may not inherit PLUGIN_DATA even when hooks do.
+    # User data must survive temporary cleanup, cache replacement and CODEX_HOME changes.
+    return Path.home() / ".expectation-bridge"
+
+
+def record_path(directory, thread_id):
+    digest = hashlib.sha256(validate_thread(thread_id).encode("utf-8")).hexdigest()
+    return directory / "threads" / (digest + ".json")
+
+
 def _text(value, label, allow_empty=False):
     if not isinstance(value, str) or (not allow_empty and not value.strip()):
         raise BridgeError(f"{label} must be a {'possibly empty ' if allow_empty else 'nonempty '}string.")
@@ -68,6 +87,7 @@ def expectation_clear(expectation, clarification=None):
 
 
 def validate_record(payload):
+    import budget as budgets
     if not isinstance(payload, dict):
         raise BridgeError("record input must be a JSON object.")
     task_id = _text(payload.get("task_id"), "task_id")
@@ -121,7 +141,9 @@ def validate_record(payload):
 
 def validate_state(state, thread_id=None):
     """Check persisted structures consumed by writers and the read-only view."""
-    if (not isinstance(state, dict) or state.get("schema_version") not in (1, SCHEMA_VERSION)
+    import budget as budgets
+    if (not isinstance(state, dict) or type(state.get("schema_version")) is not int
+            or state["schema_version"] not in (1, SCHEMA_VERSION)
             or not isinstance(state.get("enabled"), bool)):
         raise BridgeError("Unsupported record schema.")
     identity = validate_thread(state.get("thread_id"))
@@ -182,4 +204,11 @@ def _strict_object(pairs):
 def parse_json(raw):
     def invalid_number(value):
         raise BridgeError("Non-finite JSON number: " + value)
-    return json.loads(raw, object_pairs_hook=_strict_object, parse_constant=invalid_number)
+
+    def finite_float(value):
+        number = float(value)
+        if not math.isfinite(number):
+            invalid_number(value)
+        return number
+
+    return json.loads(raw, object_pairs_hook=_strict_object, parse_constant=invalid_number, parse_float=finite_float)

@@ -203,7 +203,7 @@ class LearningTests(unittest.TestCase):
             initial, _ = self.run_task(index * 100, actual=30000)
         self.assertEqual(initial["task"]["budget"]["learning"]["factor"], 2.0)
         self.store.learning("A", clear=True)
-        for index in range(9, 18):
+        for index in range(901, 910):
             initial, _ = self.run_task(index, actual=2)
         self.assertEqual(initial["task"]["budget"]["learning"]["factor"], .5)
 
@@ -215,6 +215,16 @@ class LearningTests(unittest.TestCase):
             initial, _ = self.run_task(i, actual=450)
         self.assertEqual(initial["task"]["budget"]["learning"]["mode"], "observing")
         self.assertEqual(initial["task"]["forecast"], initial["task"]["budget"]["initial_raw"])
+
+    def test_previously_applied_correction_reverts_after_a_change_in_duration(self):
+        for i in range(19):
+            state, _ = self.run_task(i, actual=900)
+        self.assertEqual(state["task"]["budget"]["learning"]["mode"], "applied")
+        for i in range(19, 31):
+            state, _ = self.run_task(i, actual=450)
+        budget = state["task"]["budget"]
+        self.assertEqual(budget["learning"]["mode"], "observing")
+        self.assertEqual(state["task"]["forecast"], budget["initial_raw"])
 
     def test_disabled_conversation_cannot_read_statistics(self):
         self.run_task(0)

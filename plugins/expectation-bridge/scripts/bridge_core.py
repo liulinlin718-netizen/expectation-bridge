@@ -17,25 +17,13 @@ from pathlib import Path
 import budget as budgets
 from record_model import (
     BridgeError, BusyError, ConflictError, MAX_BYTES, SCHEMA_VERSION, _strings, _text,
-    expectation_clear, parse_json, utc_now, validate_record, validate_state, validate_thread,
+    default_data_dir, expectation_clear, parse_json, record_path, utc_now, validate_record, validate_state, validate_thread,
 )
 from projections import briefing, build_view, compact_view  # Public controller API.
 
 MAX_HISTORY = 20
 MAX_EVENTS = 100
 MAX_REVISIONS = 100
-
-
-def default_data_dir():
-    explicit = os.environ.get("EXPECTATION_BRIDGE_DATA")
-    if explicit:
-        selected = Path(explicit).expanduser()
-        if not selected.is_absolute():
-            raise BridgeError("EXPECTATION_BRIDGE_DATA must be an absolute path shared by CLI and hooks.")
-        return selected
-    # Normal agent commands may not inherit PLUGIN_DATA even when hooks do.
-    # User data must survive temporary cleanup, cache replacement and CODEX_HOME changes.
-    return Path.home() / ".expectation-bridge"
 
 
 def legacy_data_dir():
@@ -49,9 +37,7 @@ class Store:
         self.data_dir = Path(data_dir).expanduser().resolve()
 
     def _path(self, thread_id):
-        validate_thread(thread_id)
-        digest = hashlib.sha256(thread_id.encode("utf-8")).hexdigest()
-        return self.data_dir / "threads" / (digest + ".json")
+        return record_path(self.data_dir, thread_id)
 
     def _empty(self, thread_id):
         return {"schema_version": SCHEMA_VERSION, "thread_id": thread_id,

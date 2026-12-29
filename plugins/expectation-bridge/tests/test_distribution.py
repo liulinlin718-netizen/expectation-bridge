@@ -59,6 +59,7 @@ class PackagingTests(unittest.TestCase):
             expected = {f"expectation-bridge/{name}" for name in distribution.REQUIRED_FILES}
             self.assertEqual(set(bundle.namelist()), expected)
             for name in bundle.namelist():
+                self.assertEqual(bundle.getinfo(name).create_system, 3)
                 self.assertNotIn(marker.encode(), bundle.read(name))
 
     def test_missing_required_file_and_unsafe_version_fail_before_output(self):

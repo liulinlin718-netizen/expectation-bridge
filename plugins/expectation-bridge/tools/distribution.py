@@ -138,12 +138,13 @@ def archive_files(root: Path, files: list[str], archive: Path) -> dict:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
             for relative in sorted(files):
                 info = zipfile.ZipInfo(f"{PLUGIN_NAME}/{relative}", date_time=(2020, 1, 1, 0, 0, 0))
+                info.create_system = 3  # Match POSIX permission metadata on Windows too.
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o100644 << 16
                 data = safe_path(root, relative).read_bytes()
                 if Path(relative).suffix.lower() != ".png":
                     data = data.replace(b"\r\n", b"\n")
-                bundle.writestr(info, data)
+                bundle.writestr(info, data, compresslevel=9)
         digest = hashlib.sha256(Path(temp).read_bytes()).hexdigest()
         os.replace(temp, archive)
         replace_bytes(checksum, f"{digest}  {archive.name}\n".encode("ascii"))

@@ -10,7 +10,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from bridge_core import Store
-from expectation import handle_hook
+from expectation import handle_hook, run_hook
+from projections import compact_view, panel_view
 from test_core import record_payload
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,18 @@ class HookTests(unittest.TestCase):
         raw = payload if isinstance(payload, str) else json.dumps(payload)
         return subprocess.run([sys.executable, str(ROOT / "scripts" / "expectation.py"), "hook"],
                               input=raw, capture_output=True, encoding="utf-8", env=env or self.env, timeout=10)
+
+    def test_bad_custom_directory_cannot_block_a_hook(self):
+        with patch("bridge_core.Store", side_effect=OSError("directory unavailable")):
+            self.assertEqual(run_hook(self.path), 0)
+        self.assertFalse(self.path.exists())
+
+    def test_idle_panel_reports_automatic_activity_only_when_enabled(self):
+        self.store.activate("A")
+        state = self.store.note_event("A", "UserPromptSubmit", "first")
+        self.assertIsNone(state["task"])
+        self.assertEqual(panel_view(state)["last_hook"], compact_view(state)["last_hook_at"])
+        self.assertIsNone(panel_view(self.store.disable("A")).get("last_hook"))
 
     def test_inactive_thread_and_shared_session_do_not_write(self):
         self.store.activate("A")
@@ -105,6 +118,19 @@ class HookTests(unittest.TestCase):
             before = self.store.read("A")
             self.assertIsNotNone(handle_hook(self.store, {**event, "prompt": tag + " One more task"}))
             self.assertEqual(self.store.read("A"), before)
+
+    def test_untracked_hook_skips_cli_storage_and_learning_imports(self):
+        script = ROOT / "scripts" / "expectation.py"
+        code = ("import runpy,sys;sys.argv=[sys.argv[1],'hook'];"
+                "ns=runpy.run_path(sys.argv[0]);ns['main']();"
+                "print(','.join(sorted({'bridge_core','record_storage','budget','calibration',"
+                "'sqlite3','host','argparse','projections'} & set(sys.modules))))")
+        result = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(script)],
+                                input=json.dumps({"hook_event_name": "UserPromptSubmit", "thread_id": "fresh"}),
+                                capture_output=True, encoding="utf-8", env=self.env, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "")
+        self.assertFalse(self.path.exists())
 
     def test_conflicting_hook_identity_is_silent(self):
         self.store.activate("A")
