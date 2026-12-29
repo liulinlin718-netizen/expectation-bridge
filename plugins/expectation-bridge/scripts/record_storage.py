@@ -56,6 +56,7 @@ def restored_state(state):
     # A saved turn binding is not evidence of a live turn in a new installation.
     restored["active_turn_id"] = None
     restored.pop("observed_model", None)
+    restored.pop("last_prompt_at", None)
     if restored.get("task"):
         restored["task"]["turn_id"] = None
         task = restored["task"]

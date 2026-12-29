@@ -53,6 +53,7 @@ class WorkflowTests(unittest.TestCase):
         update = self.cli("--brief", "update", data={"task_id": task["task_id"], "expected_revision": task["revision"],
                           "done": 1, "remaining_minutes": [1, 2], "reason": "Transfer review"})
         self.assertEqual(update["briefing"]["time_kind"], "remaining")
+        self.assertEqual(update["briefing"]["source"], "revised")
         self.assertEqual(update["briefing"]["next_step"], "Review connections")
         finish = {"task_id": task["task_id"], "expected_revision": update["revision"],
                   "completed_steps": ["1", "2"], "evidence": ["All four days and transfers covered"]}
@@ -64,6 +65,55 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(self.cli("--compact", "off")["enabled"])
         self.assertEqual(self.cli("start", data=PLAN, code=2)["error"], "invalid_input")
         self.assertFalse(self.cli("--compact", "status")["enabled"])
+
+    def test_setup_distinguishes_tracking_prompt_delivery_and_learning(self):
+        import contextlib
+        import io
+        from expectation import main
+
+        def command(*args):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(["--data-dir", str(self.root), "--thread", "A", *args]), 0)
+            return json.loads(output.getvalue())
+
+        with patch("host.check_host", return_value={"prompt_hook": "review"}) as host:
+            setup = command("--compact", "activate", "--host")
+            self.assertTrue(setup["enabled"])
+            self.assertEqual(setup["host"]["prompt_hook"], "review")
+            self.assertNotIn("learning_scope", setup)
+            self.store.learning("A", "project", str(self.root))
+            self.store.note_event("A", "PostToolUse", "first")
+            normal = command("--compact", "status")
+            self.assertNotIn("host", normal)
+            self.assertEqual(normal["learning_scope"], "project")
+            self.assertIn("last_hook_at", normal)
+            self.assertNotIn("last_prompt_at", normal)
+            host.assert_called_once()
+            self.store.note_event("A", "UserPromptSubmit", "second")
+            status = command("--brief", "status", "--host")
+            self.assertEqual(status["last_prompt_at"], status["last_hook_at"])
+            self.assertIsNone(status["briefing"])
+            self.assertEqual(host.call_count, 2)
+            self.assertNotIn("last_prompt_at", command("--compact", "off"))
+            self.assertNotIn("last_prompt_at", command("--compact", "activate"))
+
+    def test_brief_update_with_only_progress_deducts_elapsed_time(self):
+        import contextlib
+        import io
+        from expectation import main
+
+        with patch("bridge_core.utc_now", return_value=moment(0)):
+            state = self.store.start("A", PLAN, activate=True, before_work=True)
+        output = io.StringIO()
+        update = {**ref(state), "done": 1, "reason": "Reviewed"}
+        with patch("bridge_core.utc_now", return_value=moment(75)), patch("expectation.utc_now", return_value=moment(75)), \
+                patch("expectation.read_input", return_value=update), contextlib.redirect_stdout(output):
+            main(["--thread", "A", "--data-dir", str(self.root), "--brief", "update"])
+        answer = json.loads(output.getvalue())["briefing"]
+        self.assertEqual(answer["time_kind"], "remaining")
+        self.assertEqual(answer["time_range"]["max_seconds"], 225)
+        self.assertEqual(answer["basis"], PLAN["basis"])
 
     def test_nonfinite_json_values_are_rejected_even_when_overflow_is_implicit(self):
         from record_model import parse_json

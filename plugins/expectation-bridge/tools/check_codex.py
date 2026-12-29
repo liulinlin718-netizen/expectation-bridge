@@ -137,17 +137,22 @@ def verify(root, executable):
                 request(mention + prompt, 1)
             request(diagnosis["invocation"] + " 先确认两座城市一共几天。", 1)
             request("Write an ordinary outline.", 0)
+            require(not list(Path(env["EXPECTATION_BRIDGE_DATA"]).iterdir()), "Discovery created activity records.")
+            setup = controller("--compact", "activate", "--host", thread="test-a")
+            require(setup["enabled"] and setup["host"].get("prompt_hook") == "review",
+                    f"Unexpected reminder setting after activation: {setup['host']}")
+            require("last_prompt_at" not in setup and "learning_scope" not in setup, "Unexpected settings in a new chat.")
             # Exercise an independent skill override in the disposable profile, never in the user's.
             with config.open("a", encoding="utf-8") as file:
                 file.write(f'\n[[skills.config]]\nname = "{diagnosis["skill"]}"\nenabled = false\n')
-            report = controller("doctor", "--host", code=2)["host"]
+            report = controller("--brief", "status", "--host", thread="test-a")["host"]
             require(report["status"] == "skill_disabled", f"Disabled skill was not identified: {report}")
             request(mention + prompts[0], 0)
         finally:
             server.shutdown()
 
-    require(not list(Path(env["EXPECTATION_BRIDGE_DATA"]).iterdir()), "Discovery created activity records.")
-    started = controller("start", "--activate", "--before-work", thread="test-a",
+    require(not controller("--compact", "status", thread="test-b")["enabled"], "Discovery activated another chat.")
+    started = controller("start", "--before-work", thread="test-a",
                          payload={"scope": "One file", "outcome": "Make CLI work", "depth": "Fix and verify",
                                   "basis": "Known reproduction", "minutes": [2, 4], "steps": ["Fix", "Verify"]})
     require(started["briefing"]["time_range"]["min_seconds"] == 120, "The installed runtime lost its budget.")

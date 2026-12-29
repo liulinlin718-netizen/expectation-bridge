@@ -16,7 +16,7 @@ The plugin uses Codex's existing planning pass. It asks about a choice that chan
 >
 > **Codex** — I'll restore password sign-in and check both valid and invalid credentials. I'd allow about 8–15 minutes for the fix and one round of regression tests.
 
-The numbers are illustrative. [Try a two-city itinerary](https://liulinlin718-netizen.github.io/expectation-bridge/?scenario=trip) to see how a different answer changes the plan. The interactive demo uses synthetic examples in your browser.
+**Try it in 30 seconds.** Open the [two-city itinerary](https://liulinlin718-netizen.github.io/expectation-bridge/?lang=en&scenario=trip). Compare two days total with two days in each city. Select **Use in Codex** to edit the task, choose one request or chat tracking, and copy the message. The demo uses sample estimates and never sends your task.
 
 ![A pre-work estimate with its basis, scope and verification steps](assets/demo.png)
 
@@ -41,8 +41,9 @@ A useful first response asks whether you mean two days total or two days per cit
 
 | What you want | Example message in Codex |
 | --- | --- |
+| Check tracking, reminders and learning | `$expectation-bridge:expectation-bridge Enable this chat. Tell me if I need to mention the skill again.` |
 | Enable tracking for this chat and start a task | `$expectation-bridge:expectation-bridge Enable this chat. Fix the login error and verify both input cases.` |
-| Check the active task and last observed hook | `$expectation-bridge:expectation-bridge Show status for this chat.` |
+| Check the task, remaining time and reminder status | `$expectation-bridge:expectation-bridge Show status for this chat.` |
 | Open the optional panel | `$expectation-bridge:expectation-bridge Open this chat's progress panel.` |
 | Learn from this project's completed tasks | `$expectation-bridge:expectation-bridge Enable local learning for this project.` |
 | Stop learning | `$expectation-bridge:expectation-bridge Turn off learning.` |
@@ -50,7 +51,14 @@ A useful first response asks whether you mean two days total or two days per cit
 
 You can also select the plugin's enable, status or off prompt. **Keep the full skill name.** A plugin badge alone may omit the skill instructions. Explicit invocation works without trusted hooks. To get reminders on later turns, review the [four optional commands](hooks/hooks.json) using `/hooks` in the same Codex profile. Codex may request a fresh review after an upgrade. [Hook behavior and limitations](docs/COMPATIBILITY.md)
 
-Tracking starts off in each chat. The panel is a local, read-only page. It shows elapsed execution time, known waiting, the estimated finish window and actual milestones. A floating view uses browser picture-in-picture or a popup. When the estimate expires, the panel asks for an update. Only a verified delivery closes a task as complete.
+Tracking starts off in each new chat. Enabling it on its own or checking setup tells you whether tracking is on, whether automatic reminders are ready, when a prompt event was last observed, and whether learning is on. Regular tasks skip this host check.
+
+## What you see
+
+- **Planning.** Codex shares the deliverable, total time range and reasoning in chat. If a choice changes the result, it asks a focused question first.
+- **Execution.** The local read-only panel shows the remaining range, estimated finish in your time zone and current step. Open a floating view via picture-in-picture or a popup. Known waits are counted separately.
+- **Changes.** Codex explains what changed and updates the remaining range. The countdown disappears during a pause, disconnection or overrun. Copy an answer or request for an update and send it in the original chat.
+- **Delivery.** The result and verification evidence take priority. Only a verified delivery marks the task complete.
 
 ## How estimates improve
 
@@ -60,7 +68,7 @@ Learning is optional and off by default. Choose a conversation, a local project 
 2. After eight comparable results, the plugin starts testing corrections in the background of ordinary record writes. The user still sees the plan's estimate.
 3. After at least ten prospective comparisons, a correction can be used if it improves median error without reducing coverage or worsening the interval score. The plugin falls back to the plan when the evidence weakens.
 
-Unknown models, late estimates, scope changes and incomplete timing stay out of calibration. Accuracy depends on workload and record quality. [Learning rules and controls](skills/expectation-bridge/references/calibration.md)
+The panel shows whether the latest task counted, reasons for exclusions and how many more observations are needed. Unknown models, late estimates, scope changes and incomplete timing stay out of calibration. Accuracy depends on workload and record quality. [Learning rules and controls](skills/expectation-bridge/references/calibration.md)
 
 ## Privacy and control
 

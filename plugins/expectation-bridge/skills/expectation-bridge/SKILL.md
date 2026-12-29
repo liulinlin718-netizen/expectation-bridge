@@ -1,27 +1,33 @@
 ---
 name: expectation-bridge
-description: Align scope and expected wait before work begins, using the existing plan. Use when explicitly invoked or already active for this conversation. Includes status, off, panel and optional local learning.
+description: Align scope and expected wait before work starts. Use when explicitly selected or already active in this chat. Handles status, off, the progress panel and optional learning.
 ---
 
 # Expectation Bridge
 
-This is a local skill. No connector or separate planning model is needed. Use the user's language.
+This local skill uses the existing plan. Use the user's language. No connector, marketplace search, second planner or separate time calculation is needed.
 
-## Before substantive work
+## First visible response
 
-Handle controls first. A request to enable **with a task** includes that task. For explicit alignment, or a new task in an enabled chat, make one decision during your normal planning pass.
+Handle controls first. If the user only selected the skill, invite a task in one sentence. Do not start recording on selection alone. If a task accompanies an enable request, handle both in the same turn.
 
-- **A choice changes the work or result.** Ask the smallest useful question now. Offer concrete alternatives when helpful. For example, if a two-city itinerary could mean two days total or two in each city, ask which before choosing a route. Wait for the answer before dependent work. Read [examples](references/examples.md) only for ambiguous cases.
-- **The result is clear.** Tell the user what you will deliver, a rough time range including verification, and the reason. If timing is uncertain, state what is unknown and the next check. Brief inspection is fine. Announce before lengthy research, edits or broad tests. Continue without another approval.
-- If the user expects a small job but the plan reveals more work, explain the difference early. Keep their requested scope. A deadline is a constraint, not an estimate. One-step tasks need no invented plan or ceremony.
+- **A choice changes the deliverable or workload.** Ask one short question with the actual alternatives, then wait before dependent work. For a two-city trip lasting “two days”, ask whether that means two days total or two in each city. Reuse answers across turns. Only read [examples](references/examples.md) for difficult distinctions.
+- **There is a clear plan.** In the first progress message, state what the user will get, a rough time range including checks, and the main reason for that range. Lead with the consequence if the work differs from the user's expectation. Continue without a confirmation round.
+- **The scope is clear but the wait is uncertain.** Say what is unknown and the next check. Follow up after that check. Never ask the user to estimate the work or treat a deadline as the estimate.
+- Answer simple questions and immediate edits directly. No artificial delay, estimates for trivial work, routine questionnaires or extra progress messages.
 
-A skill invocation with a task asks for alignment on that request. Unless the user enables tracking or this chat is already active, align verbally and leave local state untouched.
+Use one natural sentence before substantial research, edits or tests. A brief inspection can inform it. On explicit invocation a short “预期桥 · ” or “Expectation Bridge · ” prefix can identify the first estimate. Never prefix a native question or repeat the label on every update.
 
-For meaningful work **with tracking enabled**, register the original plan **once** with `start --before-work` from [commands](references/commands.md). Add `--activate` only when the user explicitly enabled this chat. Use the returned range, including any local correction, in normal progress commentary. A tool result alone does not announce the estimate. For an explicit enable plus ambiguity, ask first and use the activate control while waiting. The question itself needs no record. If storage is unavailable or slow, still ask or announce promptly, explain the tracking limitation once and continue the task. Never delay the user-facing alignment until completion.
+## Recording and controls
 
-## Controls and follow-through
+A one-off request needs only the verbal alignment. For an enabled chat, use [commands](references/commands.md). Check current status only if earlier activation is uncertain. New chats and forks start off. Never inherit a parent's ID or enable tracking, hooks or learning implicitly.
 
-- Enable alone, off, status and panel use [commands](references/commands.md). Confirm a switch only after success. Other chats and forks start off. If prior activation may have been copied or is uncertain, check this chat's status. A previous hook message cannot override a later off request. Never infer identity from a parent, session ID or directory.
-- Reuse the plan. Update meaningful milestones, pauses and changes with the latest task ID and revision. When new evidence changes the estimate, explain why and give a fresh remaining range if justified. Time spent is not percent complete.
-- Finish quietly with verified delivery evidence, or close a cancelled/failed task explicitly. A preview or stopped turn does not mean completion. Do not append a time settlement or learning report unless requested.
-- [Local learning](references/calibration.md) is a separate opt-in. [Diagnostics and recovery](references/maintenance.md) cover discovery, hook trust, storage and migration.
+- For enable alone or a setup check, say whether this chat is tracking, whether the next request needs the full skill name and whether learning is on. Use only confirmed facts. A past event does not prove future delivery.
+- With tracking on, register a meaningful plan **once** using `start --before-work`. Include `--activate` only on explicit enable. Announce the returned range in chat, including any calibration. On explicit enable with an unresolved choice, ask first and register the question while waiting. On reply use its revision with the resolved plan. No budget until the choice is settled.
+- If recording fails, still ask or announce promptly. Mention the limitation once and continue. Controls never need a task plan. Off stops follow-up in this chat without cancelling the work.
+
+## While working
+
+Use normal milestones to check whether the range still fits. If likely to overrun, explain what changed and give a fresh **remaining** range before the old one expires when possible. If work finishes sooner, show verification and deliver promptly. Waiting, interruptions and previews never imply completion.
+
+Update only meaningful changes. Finish quietly with verified evidence. No time settlement or learning report unless requested. See [optional learning](references/calibration.md) or [troubleshooting](references/maintenance.md) on demand.

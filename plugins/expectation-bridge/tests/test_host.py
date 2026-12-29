@@ -1,4 +1,5 @@
 """Installed, explicitly selectable, and automatically synchronized are distinct."""
+import asyncio
 import json
 from pathlib import Path
 import sys
@@ -68,6 +69,22 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(self.check()["status"], "explicit_only")
         self.events.clear()
         self.assertEqual(self.check()["status"], "explicit_only")
+
+    def test_prompt_reminders_do_not_require_all_optional_hooks(self):
+        self.events[1]["enabled"] = False
+        self.assertEqual(self.check()["prompt_hook"], "ready")
+        self.events[0]["trustStatus"] = "modified"
+        self.assertEqual(self.check()["prompt_hook"], "review")
+        self.events[0]["enabled"] = False
+        self.assertEqual(self.check()["prompt_hook"], "disabled")
+        self.events.clear()
+        self.assertEqual(self.check()["prompt_hook"], "missing")
+
+    def test_timeout_offers_an_explicit_fallback(self):
+        with patch("host.shutil.which", return_value="codex"), patch("host._discover", side_effect=asyncio.TimeoutError):
+            report = check_host()
+        self.assertEqual(report["status"], "discovery_timeout")
+        self.assertIn("$" + SKILL, report["next_step"])
 
     def test_unavailable_cli_or_protocol_does_not_imply_absent_plugin(self):
         with patch("host.shutil.which", return_value=None):

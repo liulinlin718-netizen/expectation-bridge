@@ -91,6 +91,11 @@ def assessment(installed, skills, hooks):
                 events[hook["eventName"]] = hook["trustStatus"] if hook["enabled"] else "disabled"
     meta["hooks"] = {name: events.get(name, "missing" if hooks else "unknown") for name in EVENTS}
     meta["hook_delivery"] = "not_tested"
+    # Later prompts depend on UserPromptSubmit alone. Other callbacks may
+    # be disabled independently, even when the skill is fully available.
+    prompt_hook = meta["hooks"]["userPromptSubmit"]
+    meta["prompt_hook"] = {"trusted": "ready", "managed": "ready",
+                           "modified": "review", "untrusted": "review"}.get(prompt_hook, prompt_hook)
     defaults = (plugin.get("interface") or {}).get("defaultPrompt") or []
     if isinstance(defaults, str):
         defaults = [defaults]
@@ -109,5 +114,7 @@ def check_host(cwd=None):
     try:
         data = asyncio.run(asyncio.wait_for(_discover(executable, Path(cwd or ".").resolve()), 15))
         return assessment(*data)
-    except (OSError, ValueError, KeyError, TypeError, asyncio.TimeoutError):
+    except asyncio.TimeoutError:
+        return {"status": "discovery_timeout", "next_step": f"Discovery timed out. Use ${SKILL} explicitly for now."}
+    except (OSError, ValueError, KeyError, TypeError):
         return {"status": "discovery_failed", "next_step": "Check the Codex CLI and profile, then retry the host check."}

@@ -24,9 +24,34 @@
         <button id="language-button" type="button" aria-label="Switch to Chinese">中文</button>
         <button id="compact-button" type="button" aria-pressed="false">Compact</button>
         <button id="float-button" type="button" data-zh="↗ 浮窗">↗ Float</button>
+        <button id="try-button" type="button" aria-haspopup="dialog" hidden data-zh="在 Codex 中用">Use in Codex</button>
       </div>
     </header>
 
+    <dialog id="try-dialog" aria-labelledby="try-title">
+      <form method="dialog"><button id="close-try" aria-label="Close" value="close">×</button></form>
+      <h2 id="try-title" data-zh="在 Codex 里试用预期桥">Use Expectation Bridge in Codex</h2>
+      <p class="muted" data-zh="复制后粘贴到 Codex 新对话。此页不会发送任务。">Paste in a new Codex chat. This page never sends the task.</p>
+      <fieldset class="mode-choices">
+        <legend data-zh="选择用法">Choose how to use it</legend>
+        <label><input type="radio" name="mode" value="once" checked><span data-zh="仅这一次">One request</span></label>
+        <label><input type="radio" name="mode" value="track"><span data-zh="跟进本对话">Track this chat</span></label>
+      </fieldset>
+      <p id="mode-help" class="small"></p>
+      <label class="prompt-label" for="sample-task" data-zh="任务内容，可直接修改">Edit the task</label>
+      <textarea id="sample-task" rows="3" maxlength="4000" autocomplete="off" spellcheck="false"></textarea>
+      <p id="sample-prompt" class="small"></p>
+      <textarea id="manual-prompt" rows="4" readonly aria-label="Copy" hidden></textarea>
+      <button type="button" id="copy-prompt" class="primary" data-zh="复制到剪贴板">Copy prompt</button>
+      <p id="copy-result" role="status" class="small"></p>
+      <details class="evidence-details">
+        <summary data-zh="还没安装？">Need to install the plugin?</summary>
+        <p data-zh="在终端依次运行以下两行，然后新建对话。">Run both lines in a terminal, then start a new chat.</p>
+        <pre><code>codex plugin marketplace add liulinlin718-netizen/expectation-bridge
+codex plugin add expectation-bridge@expectation-bridge</code></pre>
+        <p class="muted small" data-zh="记录需要 Python 3.10 或以上版本。自动提醒可在 /hooks 单独审阅。">Recording requires Python 3.10+. Review optional reminders in /hooks.</p>
+      </details>
+    </dialog>
     <div class="notice" id="connection-notice" role="status" hidden></div>
     <main>
       <section id="demo-panel" class="demo-panel" hidden aria-labelledby="demo-title">
@@ -57,7 +82,7 @@
             </details>
           </div>
         </div>
-        <p id="demo-explanation" aria-live="polite"></p>
+        <div class="demo-hint"><span class="sample-label" data-zh="示例数据">Sample data</span><p id="demo-explanation" aria-live="polite"></p></div>
       </section>
 
       <section class="task-heading">
@@ -69,27 +94,42 @@
         <p class="lead" id="task-outcome"></p>
       </section>
 
+      <section id="next-action" class="panel" hidden>
+        <div><h2 id="action-title"></h2><p id="action-help" class="muted small"></p></div>
+        <button id="copy-action" type="button"></button>
+        <textarea id="manual-copy" rows="3" readonly aria-label="Copy" hidden></textarea>
+      </section>
+
       <section id="clarification-panel" class="panel clarification-panel" hidden aria-labelledby="clarification-question">
         <div class="eyebrow" data-zh="开工前需要确认">Before we start</div>
         <h2 id="clarification-question"></h2>
         <ul id="clarification-options"></ul>
-        <p class="muted small" data-zh="请在 Codex 对话中回复，确认后再估计工作时间。">Reply in Codex so the estimate can reflect your choice.</p>
+        <p id="answer-help" class="muted small" data-zh="请在原对话中回复。确认后再估计工作时间。">Reply in your original chat to confirm the scope.</p>
+        <textarea id="answer-copy" rows="2" readonly aria-label="Copy" hidden></textarea>
       </section>
 
-      <section id="time-panel" class="time-panel" aria-labelledby="time-title" hidden>
+      <section id="time-panel" class="time-panel" aria-label="Time" hidden>
+        <div class="budget-label"><span id="forecast-tag"></span><span id="budget-reference"></span></div>
         <div class="metric-grid">
-          <div>
-            <div class="budget-label">
-              <h2 id="time-title" data-zh="预计总耗时">Estimated time</h2>
-              <span id="forecast-tag"></span>
-            </div>
-            <div id="total-time" class="metric-large">—</div>
+          <div class="total-block">
+            <h2 id="time-title" class="metric-label" data-zh="预计总用时">Estimated total</h2>
+            <div id="total-time" class="metric-value">—</div>
           </div>
-          <div class="time-pair">
-            <div><div class="metric-label" data-zh="已执行">Elapsed</div><div class="metric-value" id="elapsed-time">—</div></div>
-            <div><div class="metric-label" data-zh="预计还需">Remaining</div><div class="metric-value" id="remaining-time">—</div></div>
+          <div class="remaining-block" hidden>
+            <h2 id="remaining-label" class="metric-label" data-zh="预计还需">Remaining</h2>
+            <div id="remaining-time" class="metric-value">—</div>
+          </div>
+          <div class="finish-block" hidden>
+            <div class="metric-label" id="finish-label"></div>
+            <div class="metric-value" id="finish-time"></div>
+          </div>
+          <div class="elapsed-block" hidden>
+            <div class="metric-label" data-zh="已执行">Elapsed</div>
+            <div class="metric-value" id="elapsed-time">—</div>
           </div>
         </div>
+        <p id="time-note" role="status"></p>
+        <p id="paused-time"></p>
         <div id="budget-timeline" class="budget-timeline" role="img" aria-label="Budget timeline" hidden>
           <div class="timeline-track">
             <div id="timeline-spent"></div><div id="timeline-band"></div><div id="timeline-marker"></div>
@@ -97,15 +137,13 @@
           <div class="timeline-scale"><span>0</span><span id="timeline-range"></span><span id="timeline-end"></span></div>
         </div>
         <div class="time-info">
-          <p id="forecast-basis"></p>
+          <div><p id="forecast-basis"></p><p id="change-note"></p></div>
           <details>
             <summary data-zh="计时说明">Timing details</summary>
             <p id="timing-basis"></p>
             <p data-zh="条纹区间表示预计完成时间。阶段完成情况见下方计划。">The striped band marks the estimated finish window. See the plan for completed steps.</p>
           </details>
         </div>
-        <p id="time-note"></p>
-        <p id="paused-time"></p>
       </section>
 
       <div class="content-grid" hidden>
@@ -134,6 +172,7 @@
             <div class="section-heading"><h2 id="learning-title" data-zh="本地学习">Local learning</h2><span id="learning-status" class="subtle-tag"></span></div>
             <p id="learning-description" class="metric-description"></p>
             <div id="learning-counts" class="learning-counts"></div>
+            <p class="small" id="learning-next"></p>
             <details class="evidence-details"><summary data-zh="估计依据与效果">Estimate basis and results</summary><p id="learning-detail" class="small"></p><p id="learning-metrics" class="small"></p><p id="learning-exclusions" class="small"></p></details>
           </section>
 
@@ -148,6 +187,7 @@
         </aside>
       </div>
 
+      <p id="live-mode" class="small" hidden></p>
       <footer class="footer"><span class="connection-state"><span id="connection-dot" class="dot"></span><span id="connection-text">Connecting to local records</span></span><span id="updated-text">Progress follows task records</span></footer>
     </main>
     <div class="toast" id="toast" role="status" hidden></div>

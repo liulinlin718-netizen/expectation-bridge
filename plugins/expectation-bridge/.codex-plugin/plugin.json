@@ -1,6 +1,6 @@
 {
   "name": "expectation-bridge",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Clarify scope or share a reasoned time range before work starts, with an optional local timeline and learning.",
   "license": "MIT",
   "author": {
@@ -15,9 +15,9 @@
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "$expectation-bridge:expectation-bridge Enable alignment in this chat. Clarify scope or share an estimate before starting.",
-      "$expectation-bridge:expectation-bridge Show status for this chat.",
-      "$expectation-bridge:expectation-bridge Turn off alignment in this chat."
+      "$expectation-bridge:expectation-bridge Enable this chat. Tell me if I need to mention the skill again.",
+      "$expectation-bridge:expectation-bridge Check this chat, automatic reminders and learning.",
+      "$expectation-bridge:expectation-bridge Turn off tracking in this chat."
     ]
   }
 }

@@ -16,6 +16,8 @@ def build_view(state, now=None):
             "total_steps": 0, "forecast_stale": False,
             "updated_at": state.get("updated_at"), "status": "idle" if state.get("enabled") else "disabled"}
     view["activity_state"] = state.get("activity_state", "unknown")
+    if view["enabled"] and state.get("last_prompt_at"):
+        view["last_prompt_at"] = state["last_prompt_at"]
     if view["enabled"] and state.get("events"):
         view["last_hook"] = state["events"][-1].get("at")
     view["learning_settings"] = {k: state.get("learning", {}).get(k, False if k == "enabled" else "thread") for k in ("enabled", "scope")}
@@ -96,12 +98,15 @@ def briefing(state, now=None):
     elif estimate and remaining:
         estimate = remaining["range"]
     learning = budget.get("learning", {})
+    revised = bool(estimate and (remaining or budget and task["forecast"] != budget.get("initial_display")))
+    source = ("revised" if revised else "calibrated" if estimate and learning.get("mode") == "applied"
+              else "original_plan")
     return {"action": "announce", "outcome": task["expectation"]["outcome"],
             "scope": task["expectation"]["scope"], "depth": task["expectation"]["depth"],
             "next_step": next((s["label"] for s in task["plan"] if s["status"] != "completed"), None),
             "time_range": estimate, "time_kind": "remaining" if remaining or now is not None else "total",
             "estimate_timing": budget.get("estimate_timing", "unknown"),
-            "source": "calibrated" if estimate and not remaining and learning.get("mode") == "applied" and task["forecast"] == budget.get("initial_display") else "original_plan",
+            "source": source, "basis": estimate.get("basis") if estimate else (task.get("revisions") or [{}])[-1].get("reason"),
             "learning_reason": learning.get("reason"), "samples": learning.get("sample_count", 0)}
 
 
@@ -119,6 +124,10 @@ def compact_view(state, now=None):
               "samples": learning.get("sample_count", 0)}
     if timing:
         result["status"] = timing["status"]
+    if state["enabled"] and state.get("learning", {}).get("enabled"):
+        result["learning_scope"] = state["learning"]["scope"]
+    if state["enabled"] and state.get("last_prompt_at"):
+        result["last_prompt_at"] = state["last_prompt_at"]
     if state["enabled"] and state.get("events"):
         result["last_hook_at"] = state["events"][-1].get("at")
     if state.get("learning_warning"):

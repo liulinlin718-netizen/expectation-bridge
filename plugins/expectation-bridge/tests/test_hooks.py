@@ -108,6 +108,7 @@ class HookTests(unittest.TestCase):
             hint = result["hookSpecificOutput"]["additionalContext"]
             self.assertIn("this request only", hint)
             self.assertNotIn("两天游", hint)
+            self.assertNotIn(str(ROOT), hint)
             self.assertFalse(self.path.exists())
             for prompt in ("Plain request", "Explain " + tag, "plugin://expectation-bridge@personal",
                            tag.replace("bridge@", "bridge-fork@"), tag + " $expectation-bridge:expectation-bridge status"):
@@ -138,6 +139,23 @@ class HookTests(unittest.TestCase):
         result = self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "B"}, env)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
         self.assertEqual(self.store.read("A")["events"], [])
+
+    def test_explicit_skill_receives_no_second_instruction_but_records_activity(self):
+        self.store.activate("A")
+        payload = {"hook_event_name": "UserPromptSubmit", "thread_id": "A", "turn_id": "manual",
+                   "prompt": "$expectation-bridge:expectation-bridge Check this chat."}
+        self.assertEqual(self.hook(payload).stdout, "")
+        state = self.store.read("A")
+        self.assertEqual(panel_view(state)["last_prompt_at"], state["events"][-1]["at"])
+        self.assertNotIn("Check this chat", json.dumps(state))
+
+    def test_quoting_skill_or_similar_name_does_not_suppress_tracking(self):
+        self.store.activate("A")
+        for n, prompt in enumerate(("Explain $expectation-bridge:expectation-bridge",
+                                    "$expectation-bridge:expectation-bridge-extra check")):
+            result = self.hook({"hook_event_name": "UserPromptSubmit", "thread_id": "A",
+                                "turn_id": f"quote-{n}", "prompt": prompt})
+            self.assertIn("is enabled here", result.stdout)
 
     def test_active_prompt_adds_nonblocking_context_and_dedupes(self):
         self.store.activate("A")

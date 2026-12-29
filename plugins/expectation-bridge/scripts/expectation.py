@@ -59,13 +59,21 @@ def emit(value):
         print(text)
 
 
-def selected_plugin(prompt):
-    """An initial Codex plugin chip can request a one-turn hint without opting into tracking."""
-    if not isinstance(prompt, str) or not prompt.lstrip().startswith("[@"):
-        return False
-    import re
-    return bool(re.match(r"\s*\[@[^\]\r\n]{1,128}\]\(plugin://expectation-bridge@[\w.-]+\)",
-                         prompt[:512])) and "$expectation-bridge:expectation-bridge" not in prompt
+def prompt_entry(prompt):
+    """Classify only leading invocations. Quoting a skill in the task is not invoking it."""
+    if not isinstance(prompt, str):
+        return None
+    start = prompt[:512].lstrip()
+    chip = None
+    if start.startswith("[@"):
+        import re
+        chip = re.match(r"\[@[^\]\r\n]{1,128}\]\(plugin://expectation-bridge@[\w.-]+\)", start)
+        if chip:
+            start = start[chip.end():].lstrip()
+    name = "$expectation-bridge:expectation-bridge"
+    if start.startswith(name) and (len(start) == len(name) or start[len(name)].isspace()):
+        return "skill"
+    return "plugin" if chip else None
 
 
 def handle_hook(store, payload):
@@ -77,10 +85,10 @@ def handle_hook(store, payload):
         return None
     if name == "PostToolUse" and payload.get("tool_name") != "update_plan":
         return None
+    entry = prompt_entry(payload.get("prompt")) if name == "UserPromptSubmit" else None
     if store is None:
         directory = default_data_dir()
-        if not record_path(directory, thread_id).is_file() and not (
-                name == "UserPromptSubmit" and selected_plugin(payload.get("prompt"))):
+        if not record_path(directory, thread_id).is_file() and entry != "plugin":
             return None
         from bridge_core import Store
         store = Store(directory)
@@ -92,25 +100,34 @@ def handle_hook(store, payload):
     if name == "PostToolUse" and payload.get("tool_use_id") is not None:
         event["tool_use_id"] = payload["tool_use_id"]
     changed = store.note_event(thread_id, event, payload.get("turn_id"))
-    if not changed["enabled"] and name == "UserPromptSubmit" and selected_plugin(payload.get("prompt")):
-        context = ("Expectation Bridge was selected for this request only. This is a local plugin. "
-                   "Handle control requests first. For work, ask one question if scope is ambiguous, "
-                   "otherwise state the deliverable and a plan-based time range or uncertainty before "
-                   "execution. Do not enable recording or learning without a separate explicit request. "
-                   "For persistent controls use the enabled $expectation-bridge:expectation-bridge skill.")
-        return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": context}}
-    if not changed.get("_event_added") or name in {"Stop", "Interrupt"}:
+    one_off = not changed["enabled"] and entry == "plugin"
+    if not one_off and (not changed.get("_event_added") or name in {"Stop", "Interrupt"}):
+        return None
+    if entry == "skill":
+        # The namespaced skill supplies its own instructions. Retain only the event.
         return None
     task = changed.get("task")
+    active = task and task["status"] not in {"completed", "cancelled", "failed"}
     skill = Path(__file__).resolve().parents[1] / "skills/expectation-bridge/SKILL.md"
-    if name == "PostToolUse" and task and task["status"] not in {"completed", "cancelled", "failed"}:
-        context = "Expectation Bridge: sync material plan or budget changes. Explain changed estimates."
+    if one_off:
+        context = ("Expectation Bridge was selected for this request only. Local skill, no connector needed. "
+                   "If no task or control is given, invite a task. Never turn on tracking or learning implicitly. ")
+    elif name == "PostToolUse" and active:
+        context = ("Expectation Bridge: update only material changes. Before the estimate expires, "
+                   "explain any changed wait and give a defensible remaining range.")
     else:
-        context = ("Expectation Bridge is enabled here. Handle off/status first. For new work use normal intent "
-                   "understanding to ask one material question or announce the deliverable and a time range "
-                   "(or uncertainty) before execution. Register the existing plan once with start --before-work. "
-                   "For ongoing work, update only changes. Finish quietly with evidence.")
-    context += f" Skill: {skill}"
+        context = ("Expectation Bridge is enabled here. For new work, register the existing plan once with "
+                   "start --before-work. For ongoing work, update changes only. Finish quietly with evidence. ")
+        if active:
+            context += ("An open task awaits a scope choice. Use the answer before estimating. "
+                        if task.get("clarification") else
+                        "A task is open. Reconfirm activity and refresh remaining time when resuming. ")
+    if name == "UserPromptSubmit" or not active:
+        context += ("Handle controls and quick replies directly. Use normal intent understanding. "
+                    "Before substantive work, ask one material question or state the delivery, wait range and basis. "
+                    "If timing is unknown name the next check. ")
+    context += (" Use $expectation-bridge:expectation-bridge for explicit controls." if one_off
+                else f" Skill: {skill}")
     return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": context}}
 
 
@@ -125,7 +142,9 @@ def make_parser():
     doctor = subparsers.add_parser("doctor", help="Report local capabilities without starting a task")
     doctor.add_argument("--host", action="store_true", help="Check installed plugin, skill, and optional hook trust via the Codex CLI")
     for command in ("activate", "off", "status", "hook"):
-        subparsers.add_parser(command)
+        child = subparsers.add_parser(command)
+        if command in {"activate", "status"}:
+            child.add_argument("--host", action="store_true", help="Also check skill and automatic reminder availability")
     for command in ("start", "update", "record", "finish", "close"):
         child = subparsers.add_parser(command)
         child.add_argument("--input", default="-", help="UTF-8 JSON file or - for stdin (default)")
@@ -224,12 +243,19 @@ def main(argv=None):
             state = store.close(thread_id, read_input(args.input))
         else:
             state = store.finish(thread_id, read_input(args.input))
-        now = utc_now() if args.command == "status" else None
-        if args.brief or args.command == "start":
-            emit({**compact_view(state, now), "briefing": briefing(state, now)})
-            return 0
-        emit(compact_view(state, now) if args.compact or args.command == "update" else
-             {**build_view(state), "data_dir": str(store.data_dir), "storage": storage_info(store.data_dir, thread_id)})
+        report = {}
+        if getattr(args, "host", False):
+            from host import check_host
+            report["host"] = check_host()
+        live = args.command in {"status", "activate", "update"}
+        now = utc_now() if live else None
+        if args.brief or args.compact or args.command in {"start", "update"}:
+            report.update(compact_view(state, now))
+            if args.brief or args.command == "start":
+                report["briefing"] = briefing(state, now)
+        else:
+            report.update(build_view(state), data_dir=str(store.data_dir), storage=storage_info(store.data_dir, thread_id))
+        emit(report)
         return 0
     except (ValueError, OSError, RuntimeError, OverflowError) as exc:
         if isinstance(exc, PermissionError):

@@ -168,6 +168,18 @@ class CoreDashboardIntegrationTests(unittest.TestCase):
                 finished = get_state()
                 self.assertEqual(finished["task"]["status"], "completed")
                 self.assertEqual(finished["completed_steps"], 1)
+                store.learning("http-thread", "thread")
+                plan = store.start("http-thread", {"outcome": "Result", "scope": "One", "depth": "Verify",
+                                   "minutes": [2, 4], "basis": "Known work", "model": "example"}, before_work=True)
+                task = plan["task"]
+                store.finish("http-thread", {"task_id": task["task_id"], "expected_revision": task["revision"],
+                             "completed_steps": [], "evidence": ["Checked"], "timing_complete": False})
+                summary = get_state()["learning_summary"]
+                self.assertEqual(summary["current"]["status"], "excluded")
+                self.assertIn("timing_unconfirmed", summary["current"]["reason"])
+                self.assertNotIn(task["budget"]["learning"]["id"], json.dumps(summary))
+                self.assertGreater(summary["min_samples"], 0)
+                self.assertGreater(summary["min_comparisons"], 0)
                 store.disable("http-thread")
                 self.assertFalse(get_state()["enabled"])
                 self.assertIsNone(get_state()["task"])

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- Separate manual use, chat tracking, prompt readiness, observed prompt events and optional learning in setup checks. Avoid duplicate reminders on explicit skill calls.
+- Start with a single scope question or a plan-based estimate. Report time left at milestones and keep the original estimate available after revisions.
+- Show a local finish window while the estimate is current. Hide obsolete countdowns and prioritize delivery evidence when work ends.
+- Add editable one-time or tracked prompts to the bilingual demo, copyable answers in the live panel and a manual clipboard fallback.
+- Explain which observations counted, why samples were excluded and how much evidence is still needed. Keep calibration local and opt-in.
+
 ## 0.6.1
 
 - Fix a Windows race when several requests start tracking the same conversation for the first time. Acquiring the lock leaves both empty and existing lock files untouched.

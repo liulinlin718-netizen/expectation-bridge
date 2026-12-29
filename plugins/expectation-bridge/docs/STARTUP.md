@@ -14,8 +14,8 @@ The user should know what the agent plans to deliver, why it may take that long,
 
 - With no recording request, a single explicit call can align verbally. For ongoing tracking, enable this chat explicitly. New chats and forks have independent state.
 - A meaningful tracked task starts with one compact JSON plan. A normal start can both enable tracking and return the first briefing. Use the returned estimate in a visible message before long research, editing or broad tests.
-- An optional question record can put the choice in a live panel. A resolved start follows that revision. No waiting period or speculative budget trains the next estimate.
-- A fresh remaining range is anchored to execution time when issued. Pausing, changing scope or losing observation invalidates the previous countdown. Overruns trigger re-estimation. Retain the original estimate.
+- When someone enables tracking with an ambiguous task, ask first and record the question while waiting. A resolved start follows that revision. No waiting period or speculative budget trains the next estimate.
+- A fresh remaining range is anchored to execution time when issued. Pausing, changing scope or losing observation invalidates the previous countdown. At normal milestones revise a likely overrun early. When the range expires, hide the old countdown and ask for an updated estimate. Retain the original estimate.
 - Stage progress is based on recorded steps. Only explicit verified completion makes a task complete. A stop signal records uncertainty. Interruptions pause a matching task. Failed and cancelled work is closed separately.
 - Finish records evidence for that task. Optional statistics can affect a future first estimate. No end-of-task time report is required.
 

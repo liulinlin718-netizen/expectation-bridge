@@ -41,6 +41,7 @@
 [hidden], p:empty, .current-stage:empty { display: none !important; }
 body, h1, h2, p, ul, ol, dl, dd { margin: 0; }
 body { overflow-wrap: anywhere; }
+textarea { font: inherit; color: inherit; }
 button, select, summary { font: inherit; color: inherit; cursor: pointer; }
 button, select, .demo-actions summary {
   background: var(--panel);
@@ -65,13 +66,39 @@ details > :not(summary) { margin-top: 10px; }
   align-items: center;
   gap: 10px;
 }
-.topbar { min-height: 84px; }
+.topbar { min-height: 78px; }
 .brand { text-decoration: none; font-size: 1.13rem; font-weight: 720; letter-spacing: -.03em; color: var(--ink); }
 .logo { width: 38px; height: 38px; background: #103e39; color: #99f0c9; border-radius: 11px; }
 .toolbar { margin-left: auto; gap: 6px; }
 .toolbar button { background: transparent; border-color: transparent; min-height: 36px; padding: 6px 10px; }
 .toolbar button:hover, .toolbar button[aria-pressed=true] { background: var(--tint); color: var(--accent); }
 #float-button { background: var(--panel); border-color: var(--rule); }
+#try-button { background: var(--accent); color: var(--panel); padding-inline: 15px; }
+button:disabled { cursor: default; opacity: .58; }
+dialog { width: min(490px, 94vw); max-height: 90dvh; padding: 26px; border: 1px solid var(--rule); border-radius: 20px; color: var(--ink); background: var(--panel); box-shadow: var(--shadow); }
+dialog::backdrop { background: #071d1fa8; }
+dialog p, #action-help { margin-top: 7px; }
+dialog h2 { font-size: 1.36rem; }
+dialog form { float: right; }
+#close-try { border-color: transparent; padding: 0; width: 36px; min-height: 36px; font-size: 1.5rem; }
+.mode-choices { margin: 20px 0 0; display: flex; border: none; background: var(--bg); padding: 4px; border-radius: 12px; }
+.mode-choices legend { position: absolute; clip-path: inset(100%); }
+.mode-choices label { flex: 1; text-align: center; border-radius: 9px; font-size: .92rem; padding: 10px 6px; cursor: pointer; }
+.mode-choices input { accent-color: var(--accent); margin: 0 6px 0 0; vertical-align: middle; }
+.mode-choices label:has(:checked) { color: var(--accent); background: var(--panel); box-shadow: var(--shadow); font-weight: 650; }
+#mode-help { color: var(--muted); }
+.prompt-label { display: block; margin-top: 18px; font-weight: 600; font-size: .92rem; }
+textarea, dialog pre, #sample-prompt { width: 100%; border-radius: 10px; background: var(--bg); padding: 11px 13px; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea { display: block; border: 1px solid var(--rule); resize: vertical; }
+#sample-prompt { color: var(--muted); max-height: 115px; overflow-y: auto; }
+dialog pre { font-size: .82rem; }
+#copy-prompt { width: 100%; margin-top: 6px; }
+#copy-result, #learning-next { color: var(--accent); font-weight: 550; }
+#learning-next { margin-top: 9px; }
+#next-action { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; }
+#next-action > div { flex: 1 1 260px; }
+#copy-action { background: var(--tint); color: var(--accent); border-color: transparent; }
+#live-mode { margin-top: 22px; color: var(--muted); }
 .local-label, .subtle-tag, .status-badge {
   border-radius: 99px;
   padding: 4px 11px;
@@ -90,7 +117,9 @@ details > :not(summary) { margin-top: 10px; }
 .demo-controls { flex-wrap: wrap; }
 #demo-title { font-size: .86rem; font-weight: 650; }
 #demo-scenario { flex: 1 1 315px; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
-#demo-explanation { color: var(--muted); font-size: .89rem; margin-top: 10px; }
+.demo-hint { display: flex; gap: 10px; margin-top: 12px; align-items: baseline; }
+.sample-label { color: var(--muted); background: var(--bg); font-size: .75rem; border-radius: 6px; font-weight: 600; padding: 2px 8px; flex-shrink: 0; }
+#demo-explanation { color: var(--muted); font-size: .89rem; }
 .demo-actions { position: relative; flex-wrap: wrap; gap: 7px; }
 .demo-actions summary { list-style: none; }
 .demo-actions summary::-webkit-details-marker { display: none; }
@@ -109,7 +138,7 @@ details > :not(summary) { margin-top: 10px; }
 }
 .demo-menu button { text-align: left; background: none; border: 0; width: 100%; }
 .demo-menu button:hover { background: var(--tint); }
-.task-heading { margin: 32px 0 23px; }
+.task-heading { margin: 26px 0 21px; }
 .title-row { flex-wrap: wrap; font-size: .89rem; color: var(--muted); }
 .status-badge { gap: 7px; }
 .status-badge i, .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -138,22 +167,29 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
   padding: 27px 32px 23px;
   box-shadow: var(--shadow);
 }
-.metric-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 22px; align-items: center; }
-.budget-label h2, .metric-label { font-weight: 520; color: var(--muted); font-size: .9rem; }
-#forecast-tag { font-size: .75rem; color: var(--accent); background: #b8f6e111; padding: 2px 9px; border-radius: 6px; }
-.metric-large { line-height: 1.12; font-weight: 650; font-size: clamp(2.2rem, 4.5vw, 3.55rem); margin-top: 5px; letter-spacing: -.035em; }
-.metric-large.small-value { font-size: 2rem; }
-.metric-value { line-height: 1.26; font-size: clamp(1.2rem, 2.3vw, 1.86rem); font-weight: 570; margin-top: 7px; }
-.time-pair { display: grid; grid-template-columns: 4fr 6fr; }
-.time-pair > div { border-left: 1px solid #ffffff30; padding-left: 25px; }
-#remaining-time { color: var(--accent); }
-.budget-timeline { margin-top: 28px; }
+.budget-label { gap: 12px; font-size: .82rem; color: var(--muted); flex-wrap: wrap; margin-bottom: 13px; }
+#forecast-tag { font-weight: 600; color: var(--accent); background: #b8f6e114; padding: 3px 10px; border-radius: 6px; }
+#forecast-tag:empty { display: none; }
+.metric-grid { display: flex; gap: 20px; align-items: center; }
+.metric-grid > div { flex: 1; min-width: 0; }
+.metric-grid .total-block, .metric-grid .remaining-block { flex: 1.45; }
+.metric-label { font-weight: 520; color: var(--muted); font-size: .93rem; letter-spacing: 0; }
+.metric-value { line-height: 1.21; font-size: clamp(1.24rem, 2.4vw, 1.95rem); font-weight: 570; margin-top: 6px; }
+#remaining-time, #total-time { font-size: clamp(2.2rem, 4.35vw, 3.5rem); font-weight: 680; letter-spacing: -.03em; line-height: 1.1; }
+:is(#total-time, #remaining-time):lang(zh) { letter-spacing: -.015em; }
+.finish-block, .elapsed-block { border-left: 1px solid #ffffff30; padding-left: 25px; }
+#finish-time, #change-note { color: var(--accent); }
+#change-note { margin-top: 4px; }
+#time-panel:is([data-state=waiting],[data-state=stale],[data-state=unknown],[data-state=interrupted],[data-state=paused],[data-state=disconnected],[data-state=turn_stopped]) {
+  background: #303631; border-color: #55594d;
+}
+#time-panel:not([data-state=running]):not([data-state=ready]) #remaining-time { color: #ffe0ae; font-size: clamp(1.7rem, 3vw, 2.45rem); }
+.budget-timeline { margin-top: 24px; }
 .timeline-track { position: relative; height: 12px; border-radius: 7px; background: #315955; }
 #timeline-band, #timeline-spent, #timeline-marker { position: absolute; height: 100%; border-radius: 7px; }
 #timeline-band { min-width: 3px; background: repeating-linear-gradient(120deg, #75c6ab 0 5px, #508f7e 5px 8px); }
 #timeline-spent { background: #85dfbd; }
 #timeline-marker { z-index: 1; width: 4px; background: white; height: 23px; top: -5px; transform: translateX(-50%); }
-[data-status=stale] #timeline-band { background: repeating-linear-gradient(120deg, #e8b879 0 5px, #ac7647 5px 8px); }
 .timeline-scale { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; font-size: .81rem; color: var(--muted); }
 #timeline-range { color: var(--accent); }
 .time-info {
@@ -165,9 +201,12 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
   border-top: 1px solid #ffffff24;
   font-size: .9rem;
 }
-.time-info details { flex-shrink: 0; max-width: 45%; }
+.time-info details { flex-shrink: 0; max-width: 46%; }
 .time-info details[open] { color: var(--muted); }
-#time-note, #paused-time { margin-top: 9px; color: #ffe0ae; font-size: .89rem; }
+#time-note, #paused-time { margin-top: 10px; color: #ffe0ae; font-size: .9rem; }
+#paused-time { color: var(--muted); }
+#completion-panel { order: -1; }
+.completion-panel { background: var(--tint); border-color: transparent; }
 .content-grid { display: grid; grid-template-columns: 1.12fr 1fr; margin-top: 20px; gap: 20px; }
 .primary-column, .secondary-column { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .section-heading, .footer { justify-content: space-between; flex-wrap: wrap; }
@@ -196,23 +235,37 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
 .toast { position: fixed; z-index: 10; bottom: 18px; left: 50%; transform: translateX(-50%); box-shadow: var(--shadow); }
 .dot.offline { color: var(--warn); }
 .compact .shell { width: min(560px, 94%); }
-.compact :is(.secondary-column, .footer, .local-label, .lead, .footnote, .time-info, .completion-panel, #demo-explanation) { display: none; }
+.compact :is(.secondary-column, .footer, .local-label, .lead:not(.stop-reason), .footnote, .time-info, .demo-hint) { display: none; }
 .compact .task-heading { margin: 16px 0; }
 .compact h1 { font-size: 1.45rem; }
-.compact .metric-large { font-size: 2rem; }
-.compact :is(.metric-grid, .content-grid) { grid-template-columns: 1fr; gap: 12px; }
+.compact .metric-grid { display: grid; grid-template-columns: 1.28fr 1fr; }
+.compact :is(.remaining-block,.total-block) { grid-column: 1 / -1; }
+.compact :is(#remaining-time, #total-time) { font-size: 2rem; }
+.compact .metric-value { font-size: 1.2rem; }
+.compact .metric-label { font-size: .83rem; }
+.compact .content-grid { grid-template-columns: 1fr; gap: 12px; }
+.compact .metric-grid { gap: 12px; }
 .compact :is(.panel, .time-panel) { padding: 15px; }
-.compact .time-pair > div { border: 0; padding: 0; }
+.compact :is(.elapsed-block, .finish-block) { border: 0; padding: 0; }
 .compact .budget-timeline { margin-top: 16px; }
 .compact .plan-step { padding: 9px 0; }
 .floating .shell { padding-bottom: 16px; }
 .floating .plan-panel { margin-top: 12px; }
+.floating .task-heading { margin-top: 14px; }
+.floating .shell { max-width: 94%; }
+.floating .task-heading h1 { font-size: 1.26rem; }
 
 @media (max-width: 790px) {
-  .content-grid, .metric-grid { grid-template-columns: 1fr; gap: 14px; }
+  .content-grid { grid-template-columns: 1fr; gap: 14px; }
+  .metric-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+  :is(.remaining-block, .total-block) { grid-column: 1 / -1; }
+  .time-panel[data-state=ready] .finish-block { grid-column: 1 / -1; }
+  .metric-value { font-size: 1.25rem; }
+  .topbar { flex-wrap: wrap; gap: 6px; padding-block: 12px; }
+  .toolbar { flex-wrap: wrap; }
   .shell { width: min(93%, 680px); }
   .local-label { display: none; }
-  .time-pair > div { border: 0; padding: 0; }
+  .elapsed-block, .finish-block { border: 0; padding: 0; }
   .demo-controls { gap: 11px; }
   #demo-title { position: absolute; clip-path: inset(100%); }
   .time-panel { padding: 21px; }
@@ -223,7 +276,15 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
   .budget-timeline { margin-top: 20px; }
 }
 @media (max-width: 570px) {
-  .topbar { min-height: 66px; gap: 0; flex-wrap: wrap; padding: 10px 0; }
+  .topbar { min-height: 64px; gap: 6px; padding: 9px 0; }
+  .demo .local-label { display: inline-block; margin-left: 4px; }
+  .demo .toolbar { width: 100%; justify-content: flex-start; }
+  #try-button { margin-left: auto; padding-inline: 10px; }
+  .demo-hint { align-items: start; gap: 7px; }
+  .sample-label { font-size: .71rem; }
+  .toast { width: min(92vw, 420px); }
+  dialog { padding: 18px; }
+  .time-panel .metric-label { font-size: .84rem; }
   .brand { font-size: 1rem; gap: 7px; }
   .logo { width: 30px; height: 30px; border-radius: 9px; }
   .toolbar { gap: 2px; }
@@ -239,10 +300,26 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
   .scope-grid > div { grid-template-columns: 24% 1fr; }
 }
 @media (max-width: 430px) {
-  .brand:lang(en) span { max-width: 104px; line-height: 1.15; }
+  body:not(.demo) .brand:lang(en) span { max-width: 95px; line-height: 1.15; }
+  .demo .local-label { display: none; }
+  .time-panel .metric-grid { gap: 12px; }
+  .metric-value { font-size: 1.1rem; }
+  .demo-hint { display: block; }
+  .sample-label { display: inline; margin-right: 7px; }
+  #demo-explanation { display: inline; }
+  .demo-actions .primary { padding-inline: 8px; }
+  .time-panel .finish-block { grid-column: 1/-1; }
   .step-icon { width: 28px; height: 30px; }
   .plan-step { gap: 9px; }
   .demo-actions { gap: 5px; }
+}
+@media (max-width: 359px) {
+  .demo .toolbar { gap: 1px; }
+  .demo .toolbar button { padding-inline: 5px; }
+  .mode-choices label { font-size: .82rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
 }
 </style>
   
@@ -262,9 +339,34 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
         <button id="language-button" type="button" aria-label="Switch to Chinese">中文</button>
         <button id="compact-button" type="button" aria-pressed="false">Compact</button>
         <button id="float-button" type="button" data-zh="↗ 浮窗">↗ Float</button>
+        <button id="try-button" type="button" aria-haspopup="dialog" hidden data-zh="在 Codex 中用">Use in Codex</button>
       </div>
     </header>
 
+    <dialog id="try-dialog" aria-labelledby="try-title">
+      <form method="dialog"><button id="close-try" aria-label="Close" value="close">×</button></form>
+      <h2 id="try-title" data-zh="在 Codex 里试用预期桥">Use Expectation Bridge in Codex</h2>
+      <p class="muted" data-zh="复制后粘贴到 Codex 新对话。此页不会发送任务。">Paste in a new Codex chat. This page never sends the task.</p>
+      <fieldset class="mode-choices">
+        <legend data-zh="选择用法">Choose how to use it</legend>
+        <label><input type="radio" name="mode" value="once" checked><span data-zh="仅这一次">One request</span></label>
+        <label><input type="radio" name="mode" value="track"><span data-zh="跟进本对话">Track this chat</span></label>
+      </fieldset>
+      <p id="mode-help" class="small"></p>
+      <label class="prompt-label" for="sample-task" data-zh="任务内容，可直接修改">Edit the task</label>
+      <textarea id="sample-task" rows="3" maxlength="4000" autocomplete="off" spellcheck="false"></textarea>
+      <p id="sample-prompt" class="small"></p>
+      <textarea id="manual-prompt" rows="4" readonly aria-label="Copy" hidden></textarea>
+      <button type="button" id="copy-prompt" class="primary" data-zh="复制到剪贴板">Copy prompt</button>
+      <p id="copy-result" role="status" class="small"></p>
+      <details class="evidence-details">
+        <summary data-zh="还没安装？">Need to install the plugin?</summary>
+        <p data-zh="在终端依次运行以下两行，然后新建对话。">Run both lines in a terminal, then start a new chat.</p>
+        <pre><code>codex plugin marketplace add liulinlin718-netizen/expectation-bridge
+codex plugin add expectation-bridge@expectation-bridge</code></pre>
+        <p class="muted small" data-zh="记录需要 Python 3.10 或以上版本。自动提醒可在 /hooks 单独审阅。">Recording requires Python 3.10+. Review optional reminders in /hooks.</p>
+      </details>
+    </dialog>
     <div class="notice" id="connection-notice" role="status" hidden></div>
     <main>
       <section id="demo-panel" class="demo-panel" hidden aria-labelledby="demo-title">
@@ -295,7 +397,7 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
             </details>
           </div>
         </div>
-        <p id="demo-explanation" aria-live="polite"></p>
+        <div class="demo-hint"><span class="sample-label" data-zh="示例数据">Sample data</span><p id="demo-explanation" aria-live="polite"></p></div>
       </section>
 
       <section class="task-heading">
@@ -307,27 +409,42 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
         <p class="lead" id="task-outcome"></p>
       </section>
 
+      <section id="next-action" class="panel" hidden>
+        <div><h2 id="action-title"></h2><p id="action-help" class="muted small"></p></div>
+        <button id="copy-action" type="button"></button>
+        <textarea id="manual-copy" rows="3" readonly aria-label="Copy" hidden></textarea>
+      </section>
+
       <section id="clarification-panel" class="panel clarification-panel" hidden aria-labelledby="clarification-question">
         <div class="eyebrow" data-zh="开工前需要确认">Before we start</div>
         <h2 id="clarification-question"></h2>
         <ul id="clarification-options"></ul>
-        <p class="muted small" data-zh="请在 Codex 对话中回复，确认后再估计工作时间。">Reply in Codex so the estimate can reflect your choice.</p>
+        <p id="answer-help" class="muted small" data-zh="请在原对话中回复。确认后再估计工作时间。">Reply in your original chat to confirm the scope.</p>
+        <textarea id="answer-copy" rows="2" readonly aria-label="Copy" hidden></textarea>
       </section>
 
-      <section id="time-panel" class="time-panel" aria-labelledby="time-title" hidden>
+      <section id="time-panel" class="time-panel" aria-label="Time" hidden>
+        <div class="budget-label"><span id="forecast-tag"></span><span id="budget-reference"></span></div>
         <div class="metric-grid">
-          <div>
-            <div class="budget-label">
-              <h2 id="time-title" data-zh="预计总耗时">Estimated time</h2>
-              <span id="forecast-tag"></span>
-            </div>
-            <div id="total-time" class="metric-large">—</div>
+          <div class="total-block">
+            <h2 id="time-title" class="metric-label" data-zh="预计总用时">Estimated total</h2>
+            <div id="total-time" class="metric-value">—</div>
           </div>
-          <div class="time-pair">
-            <div><div class="metric-label" data-zh="已执行">Elapsed</div><div class="metric-value" id="elapsed-time">—</div></div>
-            <div><div class="metric-label" data-zh="预计还需">Remaining</div><div class="metric-value" id="remaining-time">—</div></div>
+          <div class="remaining-block" hidden>
+            <h2 id="remaining-label" class="metric-label" data-zh="预计还需">Remaining</h2>
+            <div id="remaining-time" class="metric-value">—</div>
+          </div>
+          <div class="finish-block" hidden>
+            <div class="metric-label" id="finish-label"></div>
+            <div class="metric-value" id="finish-time"></div>
+          </div>
+          <div class="elapsed-block" hidden>
+            <div class="metric-label" data-zh="已执行">Elapsed</div>
+            <div class="metric-value" id="elapsed-time">—</div>
           </div>
         </div>
+        <p id="time-note" role="status"></p>
+        <p id="paused-time"></p>
         <div id="budget-timeline" class="budget-timeline" role="img" aria-label="Budget timeline" hidden>
           <div class="timeline-track">
             <div id="timeline-spent"></div><div id="timeline-band"></div><div id="timeline-marker"></div>
@@ -335,15 +452,13 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
           <div class="timeline-scale"><span>0</span><span id="timeline-range"></span><span id="timeline-end"></span></div>
         </div>
         <div class="time-info">
-          <p id="forecast-basis"></p>
+          <div><p id="forecast-basis"></p><p id="change-note"></p></div>
           <details>
             <summary data-zh="计时说明">Timing details</summary>
             <p id="timing-basis"></p>
             <p data-zh="条纹区间表示预计完成时间。阶段完成情况见下方计划。">The striped band marks the estimated finish window. See the plan for completed steps.</p>
           </details>
         </div>
-        <p id="time-note"></p>
-        <p id="paused-time"></p>
       </section>
 
       <div class="content-grid" hidden>
@@ -372,6 +487,7 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
             <div class="section-heading"><h2 id="learning-title" data-zh="本地学习">Local learning</h2><span id="learning-status" class="subtle-tag"></span></div>
             <p id="learning-description" class="metric-description"></p>
             <div id="learning-counts" class="learning-counts"></div>
+            <p class="small" id="learning-next"></p>
             <details class="evidence-details"><summary data-zh="估计依据与效果">Estimate basis and results</summary><p id="learning-detail" class="small"></p><p id="learning-metrics" class="small"></p><p id="learning-exclusions" class="small"></p></details>
           </section>
 
@@ -386,15 +502,17 @@ h2 { font-size: 1.15rem; line-height: 1.42; letter-spacing: -.018em; }
         </aside>
       </div>
 
+      <p id="live-mode" class="small" hidden></p>
       <footer class="footer"><span class="connection-state"><span id="connection-dot" class="dot"></span><span id="connection-text">Connecting to local records</span></span><span id="updated-text">Progress follows task records</span></footer>
     </main>
     <div class="toast" id="toast" role="status" hidden></div>
   </div>
 <script>"use strict";
 
-// Shared UI language, selected explicitly in the URL. Task records are never translated.
+// An explicit language wins over browser preferences. Live records keep their original text.
 window.BridgeLanguage = (() => {
-  let language = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+  const preferred = new URLSearchParams(location.search).get("lang") || navigator.language;
+  let language = /^zh\b/i.test(preferred) ? "zh" : "en";
   const t = (en, zh) => language === "zh" ? zh : en;
   function apply() {
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
@@ -425,7 +543,7 @@ window.BridgeLanguage = (() => {
 // Preset examples, not a classifier. Bilingual sample fields become plain strings
 // before the shared renderer sees them; live records keep the agent's original text.
 window.ExpectationDemo = {
-  mount(paint) {
+  mount(paint, openPrompt) {
     const el = (id) => document.getElementById(id);
     const { t } = window.BridgeLanguage;
     const pair = (en, zh) => ({ en, zh });
@@ -437,7 +555,7 @@ window.ExpectationDemo = {
     };
     const now = () => new Date().toISOString();
     const plan = (labels) => labels.map((label, i) => ({ id: String(i), label, status: "pending" }));
-    let view, scenario, explanation;
+    let view, scenario, explanation, answerText;
     let elapsed = 0;
     let paused = 0;
     let connected = true;
@@ -445,7 +563,7 @@ window.ExpectationDemo = {
     let started = false;
     let tick = Date.now();
     const explanations = {
-      clear: pair("A clear request gets a time range up front. The demo uses sample data.", "需求明确，开工前先说明交付内容和预计时间。以下均为示例数据。"),
+      clear: pair("See the estimate now. Start the demo to watch the remaining time.", "开工前先看总预算。开始演示后，重点看还要等多久。"),
       trip: pair("The duration changes the route. Ask about it before picking an itinerary.", "行程天数会改变路线，先问清楚再做攻略。"),
       unclear: pair("Agree on the finish line first. The choice changes both scope and time.", "先确认做到哪一步。不同选择会改变任务范围和预计时间。"),
       unknown: pair("The outcome is clear. Inspect the payment paths before estimating.", "交付目标明确。先看支付链路，再决定是否能给出估计。"),
@@ -471,7 +589,7 @@ window.ExpectationDemo = {
       const next = !connected ? "disconnect" : !view.enabled ? "toggle" :
         task.clarification || task.finished_at ? null : !started ? "start" :
         task.clock.mode === "waiting" ? "wait" : task.status === "interrupted" ? "interrupt" :
-        needsTime && task.forecast ? "revise" : "advance";
+        needsTime && (task.forecast || task.plan.some(step => step.status === "completed")) ? "revise" : "advance";
       const available = {
         start: !started && !task.clarification,
         advance: running, revise: running, overrun: running && !needsTime,
@@ -526,7 +644,7 @@ window.ExpectationDemo = {
       actions(task);
       el("demo-explanation").textContent = view.enabled ? localize(explanation) : t("Off for this conversation. Start another scenario or re-enable it.", "本对话已停用。可切换场景或重新启用。");
       el("mode-label").textContent = t("Demo", "互动演示");
-      document.querySelector("#clarification-panel .muted").textContent = t("Select an answer to see its effect on the plan and time range.", "选择一个答案，查看对应的计划与时间区间。");
+      el("answer-help").textContent = t("Select an answer to see its effect on the plan and time range.", "选择一个答案，查看对应的计划与时间区间。");
       if (view.enabled && task.clarification) {
         el("clarification-options").replaceChildren(...task.clarification.options.map((label, index) => {
           const item = document.createElement("li");
@@ -554,6 +672,7 @@ window.ExpectationDemo = {
 
     function reset() {
       scenario = el("demo-scenario").value;
+      answerText = null;
       elapsed = 0;
       paused = 0;
       connected = true;
@@ -586,7 +705,7 @@ window.ExpectationDemo = {
         Object.assign(task.expectation, { outcome: pair("An evidence-based plan to repair the payment flow", "有依据的支付流程修复方案"), scope: pair("The payment flow", "支付流程"), depth: pair("Investigate thoroughly, then deliver a repair plan", "先全面调查，再交付修复方案") });
       } else if (scenario === "preview") {
         Object.assign(task, { title: pair("Show a preview first", "先看页面效果"), plan: plan([pair("Show the current page preview", "展示已有页面预览"), pair("Complete interactions and content", "补齐交互与内容"), pair("Finish relevant verification", "完成相关验证")]) });
-        Object.assign(task.expectation, { outcome: pair("Show a preview, then continue the agreed delivery", "先展示预览，再继续原定页面交付"), scope: pair("The originally agreed page scope", "原定页面范围保持不变"), depth: pair("Preview first; interactions and verification still required", "当前优先预览；最终仍需交互和验证"), evidence: [pair("Previously agreed: finish the page and verify its interactions.", "先前已确认：完成页面并验证相关交互。"), prompt] });
+        Object.assign(task.expectation, { outcome: pair("Show a preview, then continue the agreed delivery", "先展示预览，再继续原定页面交付"), scope: pair("The originally agreed page scope", "原定页面范围保持不变"), depth: pair("Preview first, then finish interactions and verification", "先提供预览，后续仍需完成交互和验证"), evidence: [pair("Previously agreed: finish the page and verify its interactions.", "先前已确认：完成页面并验证相关交互。"), prompt] });
       }
       if (scenario === "preview") task.forecast = { min_seconds: 360, max_seconds: 720, basis: pair("Includes the preview, interaction fixes and checks.", "包括展示预览、补齐交互和检查页面。") };
       if (scenario === "unknown") task.expectation.evidence.unshift(pair("First check the payment paths and existing tests.", "下一步先检查支付链路与现有测试。"));
@@ -594,7 +713,7 @@ window.ExpectationDemo = {
       task.budget = { estimate_timing: "before_work", initial_raw: task.forecast && { ...task.forecast }, learning: { mode: "off", sample_count: 0 } };
       task.timing_basis = "recorded_execution_v1";
       view = { schema_version: 2, enabled: true, thread_id: "browser-demo", elapsed_seconds: 0, activity_state: "active", task,
-        timing_complete: true, learning_settings: { enabled: false, scope: "project" }, learning_summary: { counts: {} } };
+        timing_complete: true, learning_settings: { enabled: false, scope: "project" }, learning_summary: { counts: {}, min_samples: 8, min_comparisons: 10 } };
       explanation = explanations[scenario];
       revise(pair("Initial sample task recorded", "首次登记演示场景"));
     }
@@ -602,12 +721,18 @@ window.ExpectationDemo = {
     function choose(index) {
       const task = view.task;
       const answer = task.clarification.options[index];
+      answerText = index
+        ? pair("Review the project, fix confirmed issues and add checks.", "请整体排查这个项目，修复确认的问题并补充验证。")
+        : pair("Get the main project flow working and verify it.", "请先让项目的主要流程能运行，并验证这个流程。");
       Object.assign(task.expectation, { outcome: answer, scope: index ? pair("Main project flows and related issues", "项目主要流程与相关问题") : pair("The current main flow", "当前主要流程"), depth: answer, unresolved: [] });
       task.expectation.evidence.push(pair(`Sample user choice: ${answer.en}`, `演示用户选择：${answer.zh}`));
       task.clarification = null;
       task.plan = plan(index ? [pair("Review the current state and issues", "梳理现状与问题"), pair("Fix confirmed issues", "修复确认的问题"), pair("Add verification and deliver", "补充验证并交付")] : [pair("Locate startup or main flow issues", "定位启动或主流程问题"), pair("Fix and verify the main flow", "修复并验证主要流程")]);
       task.forecast = { min_seconds: index ? 1200 : 300, max_seconds: index ? 2400 : 600, basis: pair("Sample estimate: the scope choice changes the work in the original plan.", "演示估计：范围选择改变了原计划涉及的工作。") };
       if (scenario === "trip") {
+        answerText = index
+          ? pair("Plan a four-day trip to Yueyang and Changsha, two days in each city. Include the transfer.", "请规划岳阳和长沙四天游，每城两天，安排好两地转场。")
+          : pair("Plan two days total in Yueyang and Changsha, including the transfer.", "请规划岳阳和长沙合计两天的行程，安排好两地转场。");
         task.expectation.outcome = pair("A daily itinerary with transfers", "交付按天划分的行程与转场建议");
         task.expectation.scope = answer;
         task.expectation.depth = index ? pair("Two day plans per city", "分别安排每个城市的两天行程") : pair("A compact route with one day per city", "每城一天的紧凑路线");
@@ -623,7 +748,16 @@ window.ExpectationDemo = {
 
     el("demo-panel").hidden = false;
     document.body.classList.add("demo");
-    el("demo-scenario").onchange = reset;
+    el("demo-scenario").onchange = () => {
+      reset();
+      const url = new URL(location.href);
+      url.searchParams.set("scenario", scenario);
+      history.replaceState(null, "", url);
+    };
+    el("try-button").hidden = false;
+    el("try-button").onclick = () => {
+      openPrompt(answerText ? localize(answerText) : el("demo-scenario").selectedOptions[0].textContent);
+    };
     el("demo-reset").onclick = reset;
     el("demo-start").onclick = () => {
       tick = Date.now();
@@ -639,6 +773,7 @@ window.ExpectationDemo = {
       const step = task.plan.find((item) => item.status !== "completed");
       step.status = "completed";
       const next = task.plan.find((item) => item.status !== "completed");
+      if (next && !task.forecast) explanation = pair("The investigation uncovered more work. Estimate the remaining checks.", "已找到需要补查的异常情况，现在可以估计剩余时间。");
       if (next) next.status = "in_progress";
       else {
         syncTime();
@@ -663,7 +798,7 @@ window.ExpectationDemo = {
       view.task.status = "running";
       view.task.clock.needs_refresh = false;
       explanation = pair("New findings changed the budget. Keep the original estimate for comparison.", "发现额外的验证工作，已更新剩余预算并保留首次估计。");
-      revise(pair("Extra verification found: allow 5–10 more minutes; preserve the first estimate", "发现额外验证工作，预计还需 5–10 分钟；保留首次估计"));
+      revise(pair("An additional check needs 5–10 more minutes.", "发现额外验证工作，预计还需 5–10 分钟。"));
     };
     el("demo-interrupt").onclick = () => {
       syncTime();
@@ -694,7 +829,7 @@ window.ExpectationDemo = {
       const count = [0, 4, 12, 24][learningStep];
       view.learning_settings.enabled = learningStep !== 0;
       view.learning_summary.counts = { eligible: count, excluded: learningStep ? 2 : 0, pending: 1 };
-      view.task.budget.learning = { mode: modes[learningStep], scope: "project", sample_count: count, factor: learningStep >= 2 ? 1.2 : 1, comparisons: learningStep === 3 ? 16 : 4 };
+      view.task.budget.learning = { mode: modes[learningStep], scope: "project", sample_count: count, factor: learningStep >= 2 ? 1.2 : 1, comparisons: Math.max(0, count - 8) };
       if (learningStep >= 2) Object.assign(view.task.budget.learning, {
         baseline_metrics: { coverage: .5, relative_width: .7, interval_score: 2.8 },
         candidate_metrics: { coverage: .8, relative_width: .84, interval_score: 1.1 }
@@ -736,6 +871,7 @@ window.ExpectationDemo = {
   let receivedAt = 0;
   let lastError = false;
   let floatingWindow = null;
+  let lastPaint = 0;
   let toastTimer;
   let pollTimer;
   let connectionError = null;
@@ -748,7 +884,11 @@ window.ExpectationDemo = {
     cancelled: t("Cancelled", "已取消"), failed: t("Stopped with an issue", "因故终止"), disconnected: t("Disconnected", "连接中断")
   });
   const stepNames = () => ({ completed: t("Completed", "已完成"), in_progress: t("In progress", "进行中"), pending: t("Pending", "待开始") });
-  const text = (id, value) => { el(id).textContent = value == null ? "" : String(value); };
+  const text = (id, value) => {
+    const node = el(id);
+    const next = String(value ?? "");
+    if (node.textContent !== next) node.textContent = next;
+  };
   const array = (value) => Array.isArray(value) ? value : [];
   const valueText = (value) => typeof value === "string" ? value : value && (value.text || value.label || value.description) || "";
   const numeric = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -777,7 +917,7 @@ window.ExpectationDemo = {
     const lower = rounded(range.min_seconds);
     const upper = Math.max(lower, rounded(range.max_seconds));
     if (upper < 60) return t("Under 1 min", "不到 1 分钟");
-    if (lower < 60) return t(`Up to ${duration(upper)}`, `预计 ${duration(upper)} 内`);
+    if (lower < 60) return t(`Up to ${duration(upper)}`, `${duration(upper)}内`);
     if (upper < 3600) {
       const lowMinutes = Math.max(1, Math.round(lower / 60));
       const highMinutes = Math.ceil(upper / 60);
@@ -814,109 +954,182 @@ window.ExpectationDemo = {
     return "running";
   }
 
+  function finishWindow(remaining) {
+    const now = new Date();
+    const local = seconds => {
+      const date = new Date(now.getTime() + seconds * 1000);
+      if (Number.isNaN(date.valueOf())) return "";
+      const time = date.toLocaleTimeString(window.BridgeLanguage.locale,
+        { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      if (date.toDateString() === now.toDateString()) return time;
+      const tomorrow = new Date(now);
+      tomorrow.setDate(now.getDate() + 1);
+      return (date.toDateString() === tomorrow.toDateString()
+        ? t("Tomorrow", "明天") : (date.getMonth() + 1) + "/" + date.getDate()) + " " + time;
+    };
+    const start = local(remaining.min_seconds);
+    const end = local(remaining.max_seconds);
+    if (!start || !end) return "";
+    if (remaining.max_seconds < 60) return t("Within a minute", "一分钟内");
+    if (remaining.min_seconds < 60) return t("By " + end, end + " 前");
+    if (start === end) return t("Around ", "约 ") + end;
+    const day = start.split(" ")[0] + " ";
+    return start + "–" + (end.startsWith(day) ? end.slice(day.length) : end);
+  }
+
   function updateClock() {
     if (!currentView) return;
-    const task = currentView.task;
+    const view = currentView;
+    const task = view.task;
     const elapsed = elapsedNow();
-    const status = displayStatus(currentView, elapsed);
+    const status = displayStatus(view, elapsed);
+    const ready = status === "ready";
+    const running = status === "running";
+    const forecast = task?.forecast;
+    const live = forecast && numeric(elapsed) && (ready || running);
+    const estimate = live && {
+      min_seconds: Math.max(0, forecast.min_seconds - elapsed),
+      max_seconds: Math.max(0, forecast.max_seconds - elapsed)
+    };
     el("status-badge").dataset.status = status;
-    const badge = status === "disabled" && !task ? t("Not enabled", "未启用") : statusNames()[status];
-    if (el("status-text").textContent !== badge) text("status-text", badge);
-    text("elapsed-time", duration(elapsed, true));
-    renderTimeline(task, elapsed, status);
-    if (!task) {
-      text("remaining-time", "—");
-      text("time-note", "");
-      text("paused-time", "");
+    text("status-text", status === "disabled" && !task ? t("Not enabled", "未启用") : statusNames()[status]);
+    const stage = array(task?.plan).find(step => step.status === "in_progress");
+    text("current-stage", stage && (running || status === "estimating") ? t("Now · ", "正在做 · ") + stage.label : "");
+    el("time-panel").hidden = !task || ["needs_clarification", "completed", "cancelled", "failed"].includes(task.status);
+    if (!isDemo) renderAction(status);
+    if (el("time-panel").hidden) {
+      for (const id of ["forecast-basis", "time-note", "finish-time", "remaining-time", "budget-reference", "total-time", "paused-time", "elapsed-time", "change-note", "timeline-range"]) text(id, "");
       syncFloating();
       return;
     }
-    let remaining = t("Awaiting estimate", "等待估算");
-    let note = "";
-    if (!currentView.enabled) {
-      remaining = t("Turned off", "已停用");
-      note = t("Updates are off for this chat. Showing the last record.", "已停止本对话的后续同步；展示最近记录。");
-    } else if (status === "ready") {
-      remaining = task.forecast ? rangeText(task.forecast) : t("Time uncertain", "时间待确认");
-      note = "";
-    } else if (status === "completed") {
-      remaining = t("Completed", "已完成");
-      note = t("Delivery verified. See the evidence below.", "交付已验证，详见下方完成依据。");
-    } else if (["cancelled", "failed"].includes(status)) {
-      remaining = statusNames()[status];
-      note = t("This task ended without confirmed completion. Its time is excluded from calibration.", "本任务结束但未确认完成，其耗时不用于正常完成预算校准。");
-    } else if (["waiting", "paused"].includes(status)) {
-      remaining = t("After resuming", "恢复后更新");
-      note = task.clock && task.clock.reason || t("Execution time is paused; waiting is shown separately.", "执行预算计时暂停，等待时间单独记录。");
-    } else if (["unknown", "disconnected"].includes(status)) {
-      remaining = t("Awaiting update", "等待确认");
-      note = t("Showing the last observed execution time. A fresh record is needed before another estimate.", "显示最后确认的执行时间，收到新记录后再更新估计。");
-    } else if (status === "needs_clarification") {
-      remaining = t("Awaiting reply", "待确认");
-      note = task.clock ? t("Clarify the deliverable before dependent work. Waiting does not consume the execution budget.", "先确认交付选择，再执行相关工作；等待不消耗执行预算。") : t("Waiting for expectations to be confirmed. Elapsed time includes waiting.", "正在等待预期确认；经过时间包含等待。");
-    } else if (status === "interrupted") {
-      remaining = t("After resuming", "恢复后更新");
-      note = task.clock ? t("Execution time paused. Refresh the remaining estimate after resuming.", "执行时间已暂停，恢复后更新剩余估计。") : t("Task interrupted. Elapsed time includes the interruption.", "任务已中断；经过时间包含中断期间。");
-    } else if (status === "turn_stopped") {
-      remaining = t("Awaiting update", "待后续记录");
-      note = currentView.forecast_stale ? t("This turn ended. Awaiting a new record and a revised estimate.", "本轮已结束，等待后续记录；预测也需要更新。") : t("This turn ended. The task has not been confirmed complete.", "本轮已结束，等待后续记录；任务尚未确认完成。");
-    } else if (status === "stale") {
-      remaining = t("Awaiting revision", "等待重估");
-      note = t("The last estimate is out of date. A new range is needed.", "原时间区间已失效，等待新的剩余时间估计。");
-    } else if (status === "recorded") {
-      remaining = t("Execution unconfirmed", "执行状态未确认");
-      note = currentView.needs_refresh ? t("Execution resumed; the previous estimate needs a fresh basis.", "执行已恢复，旧预测需要新的估计依据。") : t("The plan is saved. No matching live turn signal is available; elapsed time is not proof of execution.", "计划已保存，尚无匹配的实时回合信号；经过时间不代表正在执行。");
-    } else if (task.forecast && numeric(elapsed)) {
-      remaining = rangeText({ min_seconds: Math.max(0, task.forecast.min_seconds - elapsed), max_seconds: Math.max(0, task.forecast.max_seconds - elapsed) });
-    }
-    text("remaining-time", remaining);
-    text("time-note", note);
-    if (task.clock && !currentView.before_work && (currentView.paused_seconds || currentView.timing_complete === false || ["paused", "waiting"].includes(status))) {
-      const delta = !lastError && currentView.enabled && ["waiting", "paused"].includes(currentView.clock_mode) ? Math.max(0, (Date.now() - receivedAt) / 1000) : 0;
-      text("paused-time", t(`Known waiting: ${duration((currentView.paused_seconds || 0) + delta, true)}${currentView.timing_complete === false ? " · incomplete timing" : ""}`, `已知等待：${duration((currentView.paused_seconds || 0) + delta, true)}${currentView.timing_complete === false ? " · 时间记录不完整" : ""}`));
-    } else text("paused-time", "");
+    const changed = !!task.budget?.remaining || (forecast && task.initial_forecast &&
+      ["min_seconds", "max_seconds"].some(k => task.initial_forecast[k] !== forecast[k]));
+    const calibrated = task.budget?.learning?.mode === "applied" && !changed;
+    const needsTime = !forecast && (ready || status === "estimating");
+    const totalFirst = ready || needsTime;
+    const finish = estimate ? finishWindow(estimate) : "";
+    const panel = el("time-panel");
+    panel.dataset.state = status;
+    panel.setAttribute("aria-label", t("Time estimate", "时间预算"));
+    panel.querySelector(".total-block").hidden = !totalFirst;
+    panel.querySelector(".remaining-block").hidden = totalFirst;
+    panel.querySelector(".finish-block").hidden = !finish;
+    panel.querySelector(".elapsed-block").hidden = ready;
+    text("elapsed-time", duration(elapsed, true));
+    text("total-time", totalFirst && live ? rangeText(forecast) : t("Uncertain", "时间待定"));
+    text("remaining-label", running ? t("Remaining", "预计还需") : t("Next update", "下一步"));
+    text("finish-label", ready ? t("If started now · local time", "现在开始，预计完成于") : t("Estimated finish · local time", "预计完成 · 本地时间"));
+    text("finish-time", finish);
+    const labels = {
+      waiting: t("Waiting for you", "等你回复"),
+      paused: t("On pause", "已暂停"),
+      interrupted: t("On hold", "等待恢复"),
+      stale: t("Awaiting revision", "等待重估"),
+      disconnected: t("Reconnecting", "等待重连"),
+      turn_stopped: t("Turn ended", "本轮已结束")
+    };
+    text("remaining-time", running && live ? rangeText(estimate) : labels[status] || t("Awaiting update", "等待确认"));
+    const notes = {
+      waiting: task.clock?.reason || t("Reply in the original chat to continue.", "请在原对话回复后继续。"),
+      paused: task.clock?.reason || t("The timer is paused.", "已暂停执行计时。"),
+      interrupted: t("Resume in the original chat for a fresh estimate.", "回到原对话继续后，重新估计剩余时间。"),
+      stale: forecast && elapsed >= forecast.max_seconds
+        ? t("The estimate has passed. Work is still open.", "已经超过预计时间，任务尚未完成。")
+        : t("The scope or timing changed. A new estimate is needed.", "范围或计时发生了变化，原预算已失效。"),
+      unknown: t("Activity is unconfirmed. The clock is paused.", "尚未确认任务是否继续，已暂停计时。"),
+      disconnected: t("Time is frozen at the last update.", "已冻结在断开前的执行时间。"),
+      turn_stopped: t("The task has no confirmed result yet.", "本轮结束，尚未确认交付。"),
+      recorded: t("Plan saved. Execution has not been confirmed.", "已保存计划，尚未确认开始执行。")
+    };
+    text("time-note", notes[status] || "");
+    const tag = needsTime ? t("Checking", "等待估算") : !live ? "" : changed ? t("Revised", "已重估")
+      : calibrated ? t("Locally adjusted", "已用本地历史校准") : t("From plan", "来自计划");
+    text("forecast-tag", tag);
+    const previous = task.initial_forecast;
+    text("budget-reference", !ready && previous && (changed || status === "stale")
+      ? t("First estimate ", "最初预计 ") + rangeText(previous) : "");
+    panel.querySelector(".budget-label").hidden = !tag && !el("budget-reference").textContent;
+    const reason = task.revisions?.at(-1)?.reason;
+    text("forecast-basis", live ? forecast.basis : needsTime ? reason && !isDemo ? reason :
+        task.expectation?.evidence?.[0] || t("Checking the plan before estimating.", "先核对任务范围再估时。") : "");
+    const raw = task.budget?.initial_raw;
+    text("change-note", live && calibrated && raw
+      ? t("Original plan ", "原计划 ") + rangeText(raw) + t(" · comparable tasks ", " · 参考同类任务 ") + task.budget.learning.sample_count
+      : "");
+    panel.querySelector(".time-info").hidden = !live && !needsTime;
+    const waiting = ["waiting", "paused"].includes(view.clock_mode);
+    const delta = !lastError && waiting ? Math.max(0, (Date.now() - receivedAt) / 1000) : 0;
+    const waitLabel = task.clock && !ready && (waiting || view.paused_seconds)
+      ? t("Waiting excluded · ", "等待时间另计 · ") + duration((view.paused_seconds || 0) + delta, true) : "";
+    text("paused-time", [waitLabel, view.timing_complete === false ? t("Timing incomplete", "时间记录不完整") : ""].filter(Boolean).join(" · "));
+    renderTimeline(live ? forecast : null, elapsed);
     syncFloating();
   }
 
-  function renderTimeline(task, elapsed, status) {
-    const forecast = task && task.forecast;
-    const visible = forecast && numeric(elapsed) && !["disabled", "disconnected", "unknown", "turn_stopped"].includes(status);
-    text("forecast-tag", !forecast ? t("Checking", "调查中")
-      : ["stale", "unknown", "disconnected", "turn_stopped", "waiting", "paused", "interrupted", "completed", "cancelled", "failed"].includes(status) ? t("Previous", "历史区间")
-      : task.budget?.learning?.mode === "applied" && !task.budget.remaining ? t("Calibrated", "已校准") : t("From plan", "来自计划"));
-    el("budget-timeline").hidden = !visible;
-    if (!visible) return;
-    const end = Math.max(forecast.max_seconds * 1.15, elapsed * 1.1, 60);
-    const percent = (value) => `${Math.min(100, value / end * 100)}%`;
+  function renderTimeline(forecast, elapsed) {
+    el("budget-timeline").hidden = !forecast;
+    if (!forecast) return;
+    const end = forecast.max_seconds;
+    const percent = value => Math.min(100, value / end * 100) + "%";
     el("timeline-band").style.left = percent(forecast.min_seconds);
     el("timeline-band").style.width = percent(forecast.max_seconds - forecast.min_seconds);
     el("timeline-marker").style.left = percent(elapsed);
     el("timeline-spent").style.width = percent(elapsed);
-    el("budget-timeline").dataset.status = status;
-    text("timeline-range", t("Finish window", "预计完成区间") + "  " + rangeText(forecast));
+    text("timeline-range", currentView.before_work ? t("Finish window", "预计完成区间")
+      : t("Estimated total ", "预计总用时 ") + rangeText(forecast));
     text("timeline-end", duration(end));
-    el("budget-timeline").setAttribute("aria-label", t(`Elapsed ${duration(elapsed)}; estimated finish ${rangeText(forecast)}. Not a completion percentage.`, `已进行 ${duration(elapsed)}，预计完成区间 ${rangeText(forecast)}；不是完成百分比。`));
+    el("budget-timeline").setAttribute("aria-label", t("Elapsed ", "已执行 ") + duration(elapsed, true) +
+      t(", estimated total ", "，预计总用时 ") + rangeText(forecast));
   }
 
   function renderLearning(view) {
     const learning = view.task && view.task.budget && view.task.budget.learning || {};
     const settings = view.learning_settings || {};
     const summary = view.learning_summary || {};
-    const mode = !settings.enabled || !view.enabled ? "off" : summary.mode === "unavailable" || learning.mode === "unavailable" ? "unavailable" : settings.applies_to_current_task === false ? "next_task" : learning.mode || "collecting";
-    const modes = { off: t("Off", "已关闭"), ineligible: t("Not eligible", "本次不用于学习"), collecting: t("Collecting", "积累记录"), observing: t("Observing", "观察效果"), applied: t("Applied", "已用于校准"), next_task: t("Next task", "下个任务生效"), unavailable: t("Unavailable", "暂不可用") };
+    const current = summary.current;
+    const finished = !!view.task?.finished_at;
+    const mode = !settings.enabled || !view.enabled ? "off"
+      : summary.mode === "unavailable" || learning.mode === "unavailable" ? "unavailable"
+      : settings.applies_to_current_task === false ? "next_task"
+      : current?.status === "excluded" ? "ineligible"
+      : current?.status === "eligible" ? "included"
+      : !isDemo && finished && learning.mode !== "off" ? "unconfirmed"
+      : learning.mode || "collecting";
+    const modes = { included: t("Included", "本次已计入"), unconfirmed: t("Unconfirmed", "未确认计入"), off: t("Off", "已关闭"), ineligible: t("Not eligible", "本次不用于学习"), collecting: t("Collecting", "积累记录"), observing: t("Observing", "观察效果"), applied: t("Applied", "已用于校准"), next_task: t("Next task", "下个任务生效"), unavailable: t("Unavailable", "暂不可用") };
     const scopes = { thread: t("This conversation", "当前对话"), project: t("This local project", "当前本地项目"), machine: t("This machine", "本机") };
     text("learning-status", modes[mode] || modes.collecting);
     const scope = scopes[settings.scope || "thread"];
-    text("learning-description", mode === "off" ? t("Optional local statistics. Enable a learning scope in the original conversation.", "可选的本地统计。在原对话中选择学习范围并开启。") : mode === "ineligible" ? t("This task cannot train future budgets. See the reason below; continue the original work.", "本次记录不用于校准后续预算，原因见下方；继续完成原任务。") : mode === "next_task" ? t(`${scope} is selected for future tasks. The current budget keeps its original basis.`, `后续任务使用${scope}的统计，当前预算保留原始依据。`) : mode === "unavailable" ? t("Local statistics are unavailable. The original estimate remains usable.", "本地统计暂不可用，继续使用原始预算。") : t(`${scope} · ${learning.sample_count || 0} comparable past tasks. No extra model calls.`, `${scope} · 参考 ${learning.sample_count || 0} 个可比历史任务，不增加模型调用。`));
+    const comparable = current?.comparable ?? learning.sample_count ?? 0;
+    const descriptions = {
+      off: t("Optional local statistics. Choose a scope in your chat to enable learning.", "学习为可选项。在原对话里指定学习范围后开启。"),
+      ineligible: t("This sample is excluded from future adjustments.", "这条记录不参与后续预算校准。"),
+      unconfirmed: t("No saved result was confirmed for this task.", "没有查到这个任务可用的学习结果。"),
+      next_task: t(`${scope} is selected for future tasks. The current estimate is unchanged.`, `下个任务起使用${scope}的统计。当前预算保持不变。`),
+      unavailable: t("Local statistics are unavailable. Keep the plan estimate.", "暂时读不到本地统计，继续使用原计划预算。")
+    };
+    text("learning-description", descriptions[mode] || t(`${scope} · ${comparable} comparable results.`, `${scope} · 已有 ${comparable} 个同类结果。`));
     const counts = summary.counts || {};
     text("learning-counts", settings.enabled && view.enabled ? t(`Usable ${counts.eligible || 0} · excluded ${counts.excluded || 0} · pending ${counts.pending || 0}`, `可用 ${counts.eligible || 0} · 排除 ${counts.excluded || 0} · 未完成 ${counts.pending || 0}`) : "");
     const raw = view.task && view.task.budget && view.task.budget.initial_raw;
     const originalScope = scopes[learning.scope] || t("No learning scope", "未使用历史作用域");
+    const minSamples = summary.min_samples;
+    const minChecks = summary.min_comparisons;
+    const left = minSamples - comparable;
+    const checks = minChecks - (current?.comparisons ?? learning.comparisons ?? 0);
+    text("learning-next", ["collecting", "included"].includes(mode) && left > 0
+      ? t(`At least ${left} more comparable results before testing an adjustment.`, `还需至少 ${left} 个同类结果，才开始对照验证。`)
+      : ["observing", "included"].includes(mode) && checks > 0
+      ? t(`At least ${checks} more comparisons before an adjustment can be used.`, `还需至少 ${checks} 次对照，才可能采用校准。`)
+      : mode === "included" ? t("The next similar task will check whether adjustments helped.", "下次同类任务会检查校准是否改善了估计。")
+      : mode === "observing" ? t("No consistent improvement yet. Keeping the plan estimate.", "校准效果还不够稳定，继续使用原计划预算。")
+      : mode === "applied" && raw ? t("Original estimate ", "校准前 ") + rangeText(raw) + " → " + rangeText(view.task.budget.initial_display || view.task.initial_forecast) : "");
     text("learning-detail", raw ? t(`Original budget: ${rangeText(raw)}. Candidate factor: ${learning.factor || 1}×. ${learning.comparisons || 0} prior comparisons. Original scope: ${originalScope}.`, `原始预算：${rangeText(raw)}。候选校准倍率：${learning.factor || 1}×；已有 ${learning.comparisons || 0} 次事前对照。原估计作用域：${originalScope}。`) : t("History helps calibrate a justified estimate; it does not manufacture one.", "历史用于校准有依据的预算，不会凭空生成估时。"));
     const base = learning.baseline_metrics, candidate = learning.candidate_metrics;
     const reasons = { learning_stopped: t("learning was stopped", "已中途关闭学习"), estimate_after_start: t("estimate made after work began", "开始工作后补的估计"), estimate_timing_unknown: t("estimate timing unconfirmed", "估计是否在开工前未确认"), timing_unconfirmed: t("timing unconfirmed", "计时未确认"), unobserved_interval: t("unobserved interval", "存在未观察时段"), scope_changed: t("scope changed", "交付范围变化"), model_unknown: t("model identity unavailable", "模型标识未知"), model_changed: t("model changed", "运行模型变化"), no_initial_budget: t("no initial estimate", "无事前预算"), invalid_duration: t("invalid duration", "时间记录无效"), clock_reversed: t("clock changed", "系统时钟变化"), cancelled: t("cancelled", "已取消"), failed: t("failed", "未成功交付") };
-    const currentReason = learning.reason && (reasons[learning.reason] || learning.reason);
-    const exclusions = Object.entries(summary.exclusions || {}).map(([codes, count]) => `${codes.split(",").map(code => reasons[code] || code).join(" / ")}: ${count}`);
+    const explain = codes => codes.split(",").map(code => reasons[code] || code).join(" / ");
+    const currentReason = explain(current?.reason || learning.reason || "");
+    if (mode === "ineligible" && currentReason) text("learning-next", t("Reason · ", "原因 · ") + currentReason);
+    const exclusions = Object.entries(summary.exclusions || {}).map(([codes, count]) => `${explain(codes)} × ${count}`);
     text("learning-exclusions", exclusions.length ? t(`Excluded: ${exclusions.join("; ")}`, `未纳入校准：${exclusions.join("；")}`) : currentReason || "");
     text("learning-metrics", base && candidate ? t(`Interval coverage: ${Math.round(base.coverage * 100)}% → ${Math.round(candidate.coverage * 100)}%. Relative width: ${base.relative_width} → ${candidate.relative_width}. Error score: ${base.interval_score} → ${candidate.interval_score} (lower is better). These are past results, not a guarantee.`, `历史区间覆盖：${Math.round(base.coverage * 100)}% → ${Math.round(candidate.coverage * 100)}%。相对宽度：${base.relative_width} → ${candidate.relative_width}。误差分数：${base.interval_score} → ${candidate.interval_score}（越低越好）。历史结果不保证下次准确。`) : t("Estimates remain uncalibrated until enough prospective comparisons show an improvement.", "积累足够的事前对照并观察到改善后，才采用校准预算。"));
   }
@@ -938,7 +1151,7 @@ window.ExpectationDemo = {
     el("plan-list").replaceChildren(...plan.map((step, index) => {
       const row = document.createElement("li");
       row.className = "plan-step";
-      const paused = step.status === "in_progress" && (!currentView.enabled || ["waiting", "paused", "unknown"].includes(currentView.clock_mode) || task.status === "interrupted" || currentView.activity_state === "turn_stopped");
+      const paused = step.status === "in_progress" && (lastError || ["cancelled", "failed"].includes(task.status) || !currentView.enabled || ["waiting", "paused", "unknown"].includes(currentView.clock_mode) || task.status === "interrupted" || currentView.activity_state === "turn_stopped");
       row.dataset.status = paused ? "paused" : step.status;
       const icon = document.createElement("span");
       icon.className = "step-icon";
@@ -949,7 +1162,8 @@ window.ExpectationDemo = {
       label.textContent = step.label;
       const state = document.createElement("span");
       state.className = "step-state";
-      state.textContent = paused ? (!currentView.enabled ? t("Turned off", "已停用") : task.status === "interrupted" ? t("Interrupted", "已中断") : t("Paused", "待续")) : stepNames()[step.status] || t("Awaiting update", "待更新");
+      state.textContent = paused && ["cancelled", "failed"].includes(task.status) ? statusNames()[task.status]
+        : paused ? (!currentView.enabled ? t("Turned off", "已停用") : task.status === "interrupted" ? t("Interrupted", "已中断") : t("Paused", "待续")) : stepNames()[step.status] || t("Awaiting update", "待更新");
       row.append(icon, label, state);
       return row;
     }));
@@ -977,15 +1191,20 @@ window.ExpectationDemo = {
   }
 
   function render(view) {
+    if (isDemo || lastError || !currentView || currentView.updated_at !== view.updated_at ||
+        currentView.task?.revision !== view.task?.revision || currentView.enabled !== view.enabled) lastPaint++;
     currentView = view;
     receivedAt = Date.now();
     lastError = false;
     connectionError = null;
     const task = view.task;
     const expectation = task && task.expectation || {};
-    text("task-title", task?.clarification?.question === task?.title && task ? t("Confirm the scope", "确认任务范围") : task && task.title || (view.enabled ? t("Waiting for a task record", "等待任务登记") : t("Not enabled for this chat", "这个对话尚未启用")));
-    text("task-outcome", expectation.outcome || (view.enabled ? t("Progress appears when the agent records expectations and its plan.", "原 agent 登记任务预期与计划后，进展会出现在这里。") : t("Explicitly enable Expectation Bridge in your Codex chat to follow its task.", "在需要的 Codex 对话中显式启用预期桥，即可同步这次任务。")));
-    el("task-outcome").hidden = !!task && (task.title === expectation.outcome || !expectation.outcome);
+    text("task-title", task && task.clarification?.question === task.title ? t("Confirm the scope", "确认任务范围") : task && task.title || (view.enabled ? t("Waiting for a task record", "等待任务登记") : t("Not enabled for this chat", "这个对话尚未启用")));
+    const stopped = ["failed", "cancelled"].includes(task?.status);
+    const outcome = stopped ? task.revisions?.at(-1)?.reason : expectation.outcome;
+    el("task-outcome").classList.toggle("stop-reason", stopped);
+    text("task-outcome", outcome || (view.enabled ? t("The plan will appear here when recorded.", "登记计划后，进度会自动显示在这里。") : t("This panel only reads task records.", "这个面板只读取任务记录。")));
+    el("task-outcome").hidden = !!task && (task.title === outcome || !outcome);
     text("task-scope", expectation.scope || t("Not recorded yet", "尚未记录"));
     text("task-depth", expectation.depth || t("Not recorded yet", "尚未记录"));
     const evidence = array(expectation.evidence);
@@ -995,33 +1214,32 @@ window.ExpectationDemo = {
     const unresolved = array(expectation.unresolved);
     const needsClarification = task && task.status === "needs_clarification";
     el("clarification-panel").hidden = !needsClarification;
-    el("time-panel").hidden = !task || needsClarification;
     document.querySelector(".content-grid").hidden = !task || needsClarification;
     document.querySelector(".plan-panel").hidden = !task || needsClarification;
     text("clarification-question", clarification && clarification.question || unresolved.map(valueText).join("；") || t("Confirm the scope and depth in your original chat.", "请在原对话中确认任务的范围与完成深度。"));
-    renderList(el("clarification-options"), array(clarification && clarification.options));
+    renderChoices(clarification?.options);
     renderPlan(task);
-    const stage = task && array(task.plan).find((step) => step.status === "in_progress");
-    text("current-stage", stage ? t(`Current stage · ${stage.label}`, `当前阶段 · ${stage.label}`) : "");
     renderLearning(view);
     text("timing-basis", !task ? "" : task.clock ? t("Timing begins at the plan record and excludes known pauses.", "从登记计划起算，已知等待时间单独记录。") : t("Legacy record: includes waiting; excludes time before the first record.", "旧版记录：包含等待，首次登记前的耗时未计入。"));
     const completion = array(task && task.completion_evidence);
     el("completion-panel").hidden = !task || task.status !== "completed" || completion.length === 0;
     renderList(el("completion-evidence"), completion);
-    const forecast = task && task.forecast;
-    const inactive = !view.enabled || task && ["completed", "interrupted", "failed", "cancelled"].includes(task.status);
-    const forecastText = forecast ? rangeText(forecast) : inactive ? t("No estimate recorded", "未提供估计") : t("Uncertain", "时间待定");
-    text("total-time", task ? forecastText : "—");
-    el("total-time").classList.toggle("small-value", forecastText.length > 12);
-    text("forecast-basis", forecast && forecast.basis || (inactive && task ? t("No time estimate was recorded for this task.", "本任务尚未记录时间预测。") : task ? task.expectation?.evidence?.[0] || t("An estimate needs more evidence.", "需要更多依据才能估时。") : t("An estimate needs a basis.", "有依据后才给出估计。")));
     renderRevisions(task);
     el("export-button").disabled = !task;
     document.querySelector(".revision-panel").hidden = !task || task.revisions.length < 2;
+    el("live-mode").hidden = isDemo || !view.enabled;
+    if (!view.enabled) text("live-mode", "");
+    if (!isDemo && view.enabled) {
+      text("live-mode", t("Tracking this chat", "本对话记录已开启") + " · " +
+        (view.last_prompt_at ? t("Last prompt event ", "最近收到消息事件 ") + clockText(view.last_prompt_at)
+          : t("No prompt events yet. Use the full skill name or check /hooks.", "尚未收到消息事件。可用完整技能名，或在 /hooks 中检查。")));
+    }
     text("connection-text", isDemo ? t("Sample data · only in this page", "演示数据 · 仅保存在本页") : view.enabled ? t("Connected to local records", "本地记录已连接") : t("Connected · not enabled for this chat", "本地记录已连接 · 本对话未启用"));
     el("connection-dot").classList.remove("offline");
-    const hookText = !isDemo ? view.last_hook ? t(` · Last hook ${clockText(view.last_hook)}`, ` · 最近事件 ${clockText(view.last_hook)}`) : t(" · No automatic event observed", " · 尚无自动事件记录") : "";
+    const hookText = !isDemo && view.last_hook ? t(` · Last event ${clockText(view.last_hook)}`, ` · 最近事件 ${clockText(view.last_hook)}`) : "";
     text("updated-text", (task && task.updated_at ? t(`Updated ${clockText(task.updated_at)}`, `记录更新于 ${clockText(task.updated_at)}`) : t("Progress follows task records", "进度由任务记录同步")) + hookText);
     el("connection-notice").hidden = true;
+    el("clarification-options").querySelectorAll("button").forEach(button => { button.disabled = false; });
     document.title = `${task && task.title || t("Task progress", "任务进度")} · ${t("Expectation Bridge", "预期桥")}`;
     updateClock();
   }
@@ -1032,10 +1250,13 @@ window.ExpectationDemo = {
     if (currentView && numeric(elapsed)) currentView.elapsed_seconds = elapsed;
     receivedAt = Date.now();
     lastError = true;
+    if (currentView) renderPlan(currentView.task);
+    lastPaint++;
     text("connection-notice", t(...messages));
     el("connection-notice").hidden = false;
     text("connection-text", currentView ? t("Connection lost · showing the last record", "连接中断 · 展示最后记录") : t("Not connected", "尚未连接"));
     el("connection-dot").classList.add("offline");
+    el("clarification-options").querySelectorAll("button").forEach(button => { button.disabled = true; });
     if (!currentView) {
       text("task-title", t("Waiting to connect", "等待连接任务"));
       text("task-outcome", t("Use the full link returned when you start the local panel.", "请使用本地面板启动时返回的完整链接。"));
@@ -1049,6 +1270,8 @@ window.ExpectationDemo = {
       showError("The access token is missing. Reopen the full panel link containing #token= from the launch output.", "链接缺少访问凭据。请从启动结果重新打开带有 #token= 的完整面板链接。");
       return;
     }
+    clearTimeout(pollTimer);
+    pollTimer = null;
     let delay = 3000;
     let retry = true;
     const controller = new AbortController();
@@ -1076,6 +1299,102 @@ window.ExpectationDemo = {
     }
   }
 
+  const skill = "$expectation-bridge:expectation-bridge ";
+  async function copyToChat(value, field, feedback = showToast) {
+    try {
+      await field.ownerDocument.defaultView.navigator.clipboard.writeText(value);
+      field.hidden = true;
+      feedback(t("Copied. Paste in Codex to send.", "已复制，回到 Codex 粘贴后发送。"));
+    } catch {
+      field.hidden = false;
+      field.value = value;
+      field.focus();
+      field.select();
+      feedback(t("Select the text and copy it manually.", "请手动复制选中的文字，再到 Codex 发送。"));
+    }
+  }
+
+  function setupPrompt() {
+    const input = el("sample-task");
+    const dialog = el("try-dialog");
+    const refresh = () => {
+      const tracking = dialog.querySelector("input:checked").value === "track";
+      const prefix = tracking ? t("Enable tracking in this chat. ", "开启本对话记录。") : "";
+      text("mode-help", tracking
+        ? t("Save this chat’s progress locally. Learning remains off in a new chat.", "只记录新对话的任务进度，学习另行开启。")
+        : t("Ask or estimate before work, without tracking in a new chat.", "开工前追问或告知时间，在新对话里不保存任务记录。"));
+      text("sample-prompt", skill + prefix + input.value.trim());
+      el("copy-prompt").disabled = !input.value.trim();
+      el("manual-prompt").hidden = true;
+      text("copy-result", "");
+    };
+    dialog.addEventListener("input", refresh);
+    dialog.addEventListener("close", () => {
+      input.value = el("manual-prompt").value = "";
+      text("sample-prompt", "");
+    });
+    window.addEventListener("bridge-languagechange", () => el("close-try").setAttribute("aria-label", t("Close", "关闭")));
+    el("close-try").setAttribute("aria-label", t("Close", "关闭"));
+    el("copy-prompt").onclick = () => copyToChat(el("sample-prompt").textContent, el("manual-prompt"),
+      message => text("copy-result", message));
+    return request => {
+      input.value = request;
+      dialog.querySelector("input[value=once]").checked = true;
+      refresh();
+      dialog.showModal();
+    };
+  }
+
+  function renderAction(status) {
+    const box = el("next-action");
+    if (box.dataset.state === status && box.lang === document.documentElement.lang) return;
+    const action = {
+      disabled: [t("Start in this chat", "在当前对话开启"), t("Track only the conversation where you send this prompt.", "把开启指令发送到原对话，其他对话保持不变。"),
+        t("Copy enable prompt", "复制开启指令"), t("Enable tracking in this chat.", "开启本对话记录。")],
+      empty: [t("Ready for your next task", "可以开始下一项任务了"), t("Paste the prefix in the original chat and add your task.", "复制技能名，在原对话里粘贴并接着写下任务。"),
+        t("Copy skill name", "复制技能名"), ""],
+      stale: [t("Request a new estimate", "需要更新预计时间"), t("The panel cannot send a request or interrupt work.", "面板不会打断任务。需要时可在原对话询问。"),
+        t("Copy question", "复制进度询问"), t("What changed, and how long is likely left? Keep the agreed scope.", "现在做到哪一步了？请说明变化并更新剩余时间，保持原范围。")],
+      unknown: [t("Check the original chat", "回到原对话确认"), t("The panel has no new activity signal.", "面板尚未收到新的执行记录。"),
+        t("Copy status request", "复制状态询问"), t("Check the current task and what remains.", "查看当前任务状态和剩余工作。")]
+    };
+    const row = action[status];
+    box.hidden = !row;
+    box.dataset.state = status;
+    box.lang = document.documentElement.lang;
+    el("manual-copy").hidden = true;
+    el("manual-copy").value = "";
+    if (!row) return;
+    text("action-title", row[0]);
+    text("action-help", row[1]);
+    text("copy-action", row[2]);
+    el("copy-action").onclick = () => copyToChat(skill + row[3], el("manual-copy"));
+  }
+
+  function renderChoices(choices) {
+    const list = el("clarification-options");
+    const items = array(choices);
+    if (isDemo) {
+      list.replaceChildren();
+      return;
+    }
+    text("answer-help", items.length
+      ? t("Select to copy an answer, then paste it in the original chat. Nothing is sent here.", "点选答案可复制，请回到原对话粘贴发送。面板不会自动提交。")
+      : t("Reply in the original chat.", "请在原对话里回复。"));
+    if (items.length === list.children.length && items.every((label, i) => list.children[i].textContent === label)) return;
+    el("answer-copy").hidden = true;
+    el("answer-copy").value = "";
+    list.replaceChildren(...items.map(label => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.onclick = () => copyToChat(label, el("answer-copy"));
+      item.append(button);
+      return item;
+    }));
+  }
+
   function showToast(message) {
     text("toast", message);
     el("toast").hidden = false;
@@ -1095,14 +1414,35 @@ window.ExpectationDemo = {
     floatingWindow.document.title = t("Expectation Bridge · Floating view", "预期桥 · 浮窗");
     const container = floatingWindow.document.getElementById("floating-content");
     if (!container) return;
+    const same = container.dataset.render === String(lastPaint) && container.dataset.state === el("status-badge").dataset.status;
+    if (same) {
+      for (const id of ["remaining-time", "elapsed-time", "paused-time", "finish-time"]) {
+        const value = floatingWindow.document.getElementById(id);
+        if (value) value.textContent = el(id).textContent;
+      }
+      for (const id of ["timeline-spent", "timeline-marker"]) {
+        const node = floatingWindow.document.getElementById(id);
+        if (node) node.style.cssText = el(id).style.cssText;
+      }
+      return;
+    }
+    container.dataset.render = String(lastPaint);
+    container.dataset.state = el("status-badge").dataset.status || "";
     // Clone DOM nodes already rendered with textContent; no markup is evaluated.
     const heading = document.querySelector(".task-heading").cloneNode(true);
     const notice = el("connection-notice").cloneNode(true);
     const timePanel = document.querySelector(".time-panel").cloneNode(true);
     const planPanel = document.querySelector(".plan-panel").cloneNode(true);
+    if (currentView?.task?.status === "completed") {
+      planPanel.replaceChildren(el("completion-evidence").cloneNode(true));
+    }
     const clarificationPanel = el("clarification-panel").cloneNode(true);
     const choices = el("clarification-panel").querySelectorAll("button");
-    clarificationPanel.querySelectorAll("button").forEach((button, index) => { button.onclick = () => choices[index].click(); });
+    clarificationPanel.querySelectorAll("button").forEach((button, index) => {
+      button.onclick = isDemo ? () => choices[index].click() : () => copyToChat(
+        button.textContent, clarificationPanel.querySelector("#answer-copy"),
+        message => { clarificationPanel.querySelector("#answer-help").textContent = message; });
+    });
     const main = document.createElement("main");
     main.append(notice, heading, clarificationPanel, timePanel, planPanel);
     container.replaceChildren(main);
@@ -1112,7 +1452,7 @@ window.ExpectationDemo = {
     if (floatingWindow && !floatingWindow.closed) { floatingWindow.focus(); return; }
     let popup;
     let pictureInPicture = false;
-    if ("documentPictureInPicture" in window) {
+    if (window.documentPictureInPicture) {
       try {
         popup = await window.documentPictureInPicture.requestWindow({ width: 430, height: 630 });
         pictureInPicture = true;
@@ -1186,9 +1526,10 @@ window.ExpectationDemo = {
   el("export-button").addEventListener("click", exportReceipt);
   document.querySelector(".brand").addEventListener("click", (event) => { event.preventDefault(); setCompact(false); window.scrollTo({ top: 0, behavior: "smooth" }); });
   window.addEventListener("beforeunload", () => { clearTimeout(pollTimer); if (floatingWindow && !floatingWindow.closed) floatingWindow.close(); });
-  window.addEventListener("bridge-view-rendered", syncFloating);
+  window.addEventListener("bridge-view-rendered", () => { lastPaint++; syncFloating(); });
   window.addEventListener("bridge-demo-disconnect", () => showError("Demo connection lost. Showing the last record.", "演示连接中断，显示最后记录。"));
   window.addEventListener("bridge-languagechange", () => {
+    lastPaint++;
     el("toast").hidden = true;
     setCompact(document.body.classList.contains("compact"));
     const error = connectionError;
@@ -1200,8 +1541,14 @@ window.ExpectationDemo = {
   });
   setCompact(compactOnLoad);
   setInterval(updateClock, 1000);
-  if (isDemo) window.ExpectationDemo.mount(render);
-  else poll();
+  if (isDemo) {
+    window.ExpectationDemo.mount(render, setupPrompt());
+  } else {
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && pollTimer) poll();
+    });
+    poll();
+  }
 })();
 </script></body>
 </html>

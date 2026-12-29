@@ -147,7 +147,7 @@ class Calibration:
             if changed.rowcount:
                 db.execute("DELETE FROM samples WHERE id IN (SELECT id FROM samples ORDER BY issued DESC, id DESC LIMIT -1 OFFSET ?)", (MAX_SAMPLES,))
 
-    def summary(self, settings):
+    def summary(self, settings, sample_id=None):
         if not settings.get("enabled"):
             return {"mode": "off", "scope": settings.get("scope", "thread")}
         if not self.path.exists():
@@ -157,7 +157,19 @@ class Calibration:
             epoch = row[0] if row else 0
             counts = dict(db.execute("SELECT status, COUNT(*) FROM samples WHERE scope=? AND epoch=? GROUP BY status", (settings["key"], epoch)))
             exclusions = dict(db.execute("SELECT reason, COUNT(*) FROM samples WHERE scope=? AND epoch=? AND status='excluded' GROUP BY reason", (settings["key"], epoch)))
-        return {"mode": "enabled", "scope": settings["scope"], "counts": counts, "exclusions": exclusions}
+            result = {"mode": "enabled", "scope": settings["scope"], "counts": counts, "exclusions": exclusions}
+            if sample_id:
+                sample = db.execute("SELECT status, reason, cohort FROM samples WHERE id=? AND scope=? AND epoch=?",
+                                    (sample_id, settings["key"], epoch)).fetchone()
+                if sample:
+                    # Use the same bounded history as predict. Never expose sample or group identifiers.
+                    usable, checks = db.execute("""SELECT COUNT(*), COUNT(candidate_lo) FROM
+                        (SELECT candidate_lo FROM samples WHERE scope=? AND epoch=? AND cohort=?
+                         AND status='eligible' ORDER BY finished DESC LIMIT ?)""",
+                                                (settings["key"], epoch, sample["cohort"], WINDOW)).fetchone()
+                    result["current"] = {"status": sample["status"], "reason": sample["reason"],
+                                         "comparable": usable, "comparisons": checks}
+        return result
 
     def clear(self, settings):
         with self.connect() as db:

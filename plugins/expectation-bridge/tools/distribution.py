@@ -53,7 +53,7 @@ REQUIRED_FILES = (
     "examples/clear-task.json",
     "examples/unclear-task.json",
 )
-OPTIONAL_FILES = ("assets/demo.png",)
+OPTIONAL_FILES = ("assets/demo.png", "assets/demo-zh.png")
 
 
 class DistributionError(ValueError):

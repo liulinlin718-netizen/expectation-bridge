@@ -2,7 +2,7 @@
 
 `python "<root>/scripts/expectation.py" doctor` reports identity and storage. Add `--host` to query the current Codex profile only when troubleshooting. It never changes settings. On `skill_disabled` check the separate Skill switch. On `outdated_prompt`, use `$expectation-bridge:expectation-bridge` or update the plugin. `explicit_only` allows manual invocation with optional hooks unavailable. `discovered` does not prove delivery. Installation, conversation activation and trusted hooks differ. A CLI variable is not proof of hook-process identity. Inspect /hooks in the matching Codex profile and review definitions normally; never bypass trust to make a test pass.
 
-The panel can show the latest received hook timestamp. Absence means no observed event, not proof of host failure. Registered hooks have process-dispatch cost even when this conversation is off. Errors fail open.
+The panel distinguishes the latest prompt event from other hook events. If no event is observed or the setup check times out, offer `$expectation-bridge:expectation-bridge` explicitly. Leave current tracking and learning settings intact. Registered hooks have process-dispatch cost even when this conversation is off. Errors fail open.
 
 Data defaults to ~/.expectation-bridge, outside caches and temporary directories. EXPECTATION_BRIDGE_DATA can choose an absolute persistent directory without changing global environment. CLI, hooks and panel must agree. Learning uses learning.sqlite3 under the same root.
 

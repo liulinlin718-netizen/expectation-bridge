@@ -1,6 +1,6 @@
 interface:
   display_name: "Expectation Bridge · 预期桥"
   short_description: "Align scope and waiting time before work starts."
-  default_prompt: "$expectation-bridge:expectation-bridge Enable alignment in this chat. Clarify scope or share an estimate before starting."
+  default_prompt: "$expectation-bridge:expectation-bridge Enable this chat. Tell me if I need to mention the skill again."
 policy:
   allow_implicit_invocation: false

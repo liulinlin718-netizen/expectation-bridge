@@ -142,7 +142,7 @@ class Store:
                 state.pop("observed_model", None)
                 now = utc_now()
                 # Re-enabling recording is not evidence that an old turn resumed.
-                state.update(enabled=True, updated_at=now, active_turn_id=None, activity_state="unknown")
+                state.update(enabled=True, updated_at=now, active_turn_id=None, activity_state="unknown", last_prompt_at=None)
                 state.setdefault("created_at", now)
                 self._write(state)
             return state
@@ -223,7 +223,7 @@ class Store:
             if not state["enabled"] and not activate:
                 raise BridgeError("This thread is not enabled. Explicitly activate it first.")
             if not state["enabled"]:
-                state.update(enabled=True, active_turn_id=None, activity_state="unknown")
+                state.update(enabled=True, active_turn_id=None, activity_state="unknown", last_prompt_at=None)
                 state.pop("observed_model", None)
                 state.setdefault("created_at", utc_now())
             old = state.get("task")
@@ -464,6 +464,7 @@ class Store:
                 if task and task.get("clock", {}).get("mode") == "running":
                     budgets.transition(task, "unknown", now, "New turn requires an explicit activity update")
                 state["active_turn_id"] = turn_id
+                state["last_prompt_at"] = now
                 state["activity_state"] = "unknown"
                 state.pop("observed_model", None)
                 model = info.get("model")

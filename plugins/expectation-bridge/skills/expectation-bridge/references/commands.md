@@ -4,14 +4,25 @@ Use Python 3.10+ with the installed plugin's absolute `scripts/expectation.py` p
 
 ## Quick controls
 
-```text
-<cli> --compact activate
-<cli> --compact status
-<cli> --compact off
-<cli> panel
-```
+| User intent | One command |
+| --- | --- |
+| Enable alone | `<cli> --compact activate --host` |
+| Check setup or ask “is it working?” | `<cli> --brief status --host` |
+| Ask how long remains | `<cli> --brief status` |
+| Check a previous activation | `<cli> --compact status` |
+| Stop tracking | `<cli> --compact off` |
+| Open the panel | `<cli> panel` |
 
-Check status for the current chat only. `last_hook_at` reports a past event, not a guarantee about the next turn. `--brief status` returns a current remaining range when available. Off stops tracking without cancelling the original task. When re-enabled, resume matching work with a fresh estimate. Only close an unfinished task on explicit cancellation or failure. For the read-only panel use the host's background facility (hidden window on Windows). Open the returned loopback URL for the user. Its fragment is a private credential. A floating view requires browser support.
+Use `--host` only for setup and explicit diagnostics. An enable **with a clear task** uses the single start call below. For enable plus a scope question, ask now, then register the question with `start --activate` while waiting. Keep its revision for the answer.
+
+For controls give a short answer in the user's language. Never dump JSON. `enabled` is this chat's recording switch. `learning_scope` describes opted-in learning even if no current sample is eligible. The sample's `learning` mode alone cannot tell you that.
+
+- When `host.prompt_hook` is `review` or `disabled`, say that automatic reminders need review or enabling in `/hooks`. Give the exact prefix `$expectation-bridge:expectation-bridge` to use meanwhile. Never grant trust.
+- When it is `ready`, distinguish “ready for the next prompt” from “received a prompt in this chat” using `last_prompt_at`. Other events in `last_hook_at` do not establish prompt delivery. With missing or unknown host support, give the explicit fallback without claiming the plugin is absent. Use the [diagnostic reference](maintenance.md) if skill or plugin discovery failed.
+- Example for manual use — “已开启本对话记录，学习关闭。自动提醒待审阅，下次请带上 `$expectation-bridge:expectation-bridge`。” Never claim later prompts will be recorded just because activation succeeded.
+- Off keeps the underlying task and saves the record. On re-enable, resume matching work with a fresh estimate. Only close an unfinished task on explicit cancellation or failure.
+
+For the read-only panel use a background process (hidden window on Windows). Open the returned loopback URL. Its fragment is private. A floating view requires browser support. To use the Chinese interface explicitly, insert `?lang=zh` before the fragment.
 
 ## Start a task
 
@@ -29,7 +40,7 @@ Include `--activate` only on an explicit enable request. Omit it when already en
 
 Use the actual plan and a justified range. This example is not a default. Steps are optional. Set `minutes` to null if unknown, and use `basis` to explain what must be checked. Choose category bugfix, feature, documentation, research or other. Verification can be none, focused, broad or unknown. Supply `model` only if the host provides a reliable model identifier. Never infer it or read private configuration.
 
-Turn `briefing` into one concise user-facing progress message before work. The response uses **seconds**. Do not multiply a calibrated estimate again. Save the returned task_id and revision. A closed task can be followed directly by a new start.
+Turn `briefing` into one concise user-facing progress message before work. The response uses **seconds**. Use the live `briefing.time_range` and `time_kind` for chat. The compact `budget` field is a total, even after a revision. Do not multiply a calibrated estimate again. Save the returned task_id and revision. A closed task can be followed directly by a new start.
 
 Ask scope questions directly. To show one in the panel when requested, use `start` with just `{"question":"Which version?","options":["Working preview","Tested implementation"]}`. Omit options for an open question, or supply two or more distinct choices. After the reply, include the returned revision as `expected_revision` in the resolved start. Waiting for clarification is excluded.
 

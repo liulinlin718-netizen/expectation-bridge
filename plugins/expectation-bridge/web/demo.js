@@ -1,8 +1,9 @@
 "use strict";
 
-// Shared UI language, selected explicitly in the URL. Task records are never translated.
+// An explicit language wins over browser preferences. Live records keep their original text.
 window.BridgeLanguage = (() => {
-  let language = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+  const preferred = new URLSearchParams(location.search).get("lang") || navigator.language;
+  let language = /^zh\b/i.test(preferred) ? "zh" : "en";
   const t = (en, zh) => language === "zh" ? zh : en;
   function apply() {
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
@@ -33,7 +34,7 @@ window.BridgeLanguage = (() => {
 // Preset examples, not a classifier. Bilingual sample fields become plain strings
 // before the shared renderer sees them; live records keep the agent's original text.
 window.ExpectationDemo = {
-  mount(paint) {
+  mount(paint, openPrompt) {
     const el = (id) => document.getElementById(id);
     const { t } = window.BridgeLanguage;
     const pair = (en, zh) => ({ en, zh });
@@ -45,7 +46,7 @@ window.ExpectationDemo = {
     };
     const now = () => new Date().toISOString();
     const plan = (labels) => labels.map((label, i) => ({ id: String(i), label, status: "pending" }));
-    let view, scenario, explanation;
+    let view, scenario, explanation, answerText;
     let elapsed = 0;
     let paused = 0;
     let connected = true;
@@ -53,7 +54,7 @@ window.ExpectationDemo = {
     let started = false;
     let tick = Date.now();
     const explanations = {
-      clear: pair("A clear request gets a time range up front. The demo uses sample data.", "需求明确，开工前先说明交付内容和预计时间。以下均为示例数据。"),
+      clear: pair("See the estimate now. Start the demo to watch the remaining time.", "开工前先看总预算。开始演示后，重点看还要等多久。"),
       trip: pair("The duration changes the route. Ask about it before picking an itinerary.", "行程天数会改变路线，先问清楚再做攻略。"),
       unclear: pair("Agree on the finish line first. The choice changes both scope and time.", "先确认做到哪一步。不同选择会改变任务范围和预计时间。"),
       unknown: pair("The outcome is clear. Inspect the payment paths before estimating.", "交付目标明确。先看支付链路，再决定是否能给出估计。"),
@@ -79,7 +80,7 @@ window.ExpectationDemo = {
       const next = !connected ? "disconnect" : !view.enabled ? "toggle" :
         task.clarification || task.finished_at ? null : !started ? "start" :
         task.clock.mode === "waiting" ? "wait" : task.status === "interrupted" ? "interrupt" :
-        needsTime && task.forecast ? "revise" : "advance";
+        needsTime && (task.forecast || task.plan.some(step => step.status === "completed")) ? "revise" : "advance";
       const available = {
         start: !started && !task.clarification,
         advance: running, revise: running, overrun: running && !needsTime,
@@ -134,7 +135,7 @@ window.ExpectationDemo = {
       actions(task);
       el("demo-explanation").textContent = view.enabled ? localize(explanation) : t("Off for this conversation. Start another scenario or re-enable it.", "本对话已停用。可切换场景或重新启用。");
       el("mode-label").textContent = t("Demo", "互动演示");
-      document.querySelector("#clarification-panel .muted").textContent = t("Select an answer to see its effect on the plan and time range.", "选择一个答案，查看对应的计划与时间区间。");
+      el("answer-help").textContent = t("Select an answer to see its effect on the plan and time range.", "选择一个答案，查看对应的计划与时间区间。");
       if (view.enabled && task.clarification) {
         el("clarification-options").replaceChildren(...task.clarification.options.map((label, index) => {
           const item = document.createElement("li");
@@ -162,6 +163,7 @@ window.ExpectationDemo = {
 
     function reset() {
       scenario = el("demo-scenario").value;
+      answerText = null;
       elapsed = 0;
       paused = 0;
       connected = true;
@@ -194,7 +196,7 @@ window.ExpectationDemo = {
         Object.assign(task.expectation, { outcome: pair("An evidence-based plan to repair the payment flow", "有依据的支付流程修复方案"), scope: pair("The payment flow", "支付流程"), depth: pair("Investigate thoroughly, then deliver a repair plan", "先全面调查，再交付修复方案") });
       } else if (scenario === "preview") {
         Object.assign(task, { title: pair("Show a preview first", "先看页面效果"), plan: plan([pair("Show the current page preview", "展示已有页面预览"), pair("Complete interactions and content", "补齐交互与内容"), pair("Finish relevant verification", "完成相关验证")]) });
-        Object.assign(task.expectation, { outcome: pair("Show a preview, then continue the agreed delivery", "先展示预览，再继续原定页面交付"), scope: pair("The originally agreed page scope", "原定页面范围保持不变"), depth: pair("Preview first; interactions and verification still required", "当前优先预览；最终仍需交互和验证"), evidence: [pair("Previously agreed: finish the page and verify its interactions.", "先前已确认：完成页面并验证相关交互。"), prompt] });
+        Object.assign(task.expectation, { outcome: pair("Show a preview, then continue the agreed delivery", "先展示预览，再继续原定页面交付"), scope: pair("The originally agreed page scope", "原定页面范围保持不变"), depth: pair("Preview first, then finish interactions and verification", "先提供预览，后续仍需完成交互和验证"), evidence: [pair("Previously agreed: finish the page and verify its interactions.", "先前已确认：完成页面并验证相关交互。"), prompt] });
       }
       if (scenario === "preview") task.forecast = { min_seconds: 360, max_seconds: 720, basis: pair("Includes the preview, interaction fixes and checks.", "包括展示预览、补齐交互和检查页面。") };
       if (scenario === "unknown") task.expectation.evidence.unshift(pair("First check the payment paths and existing tests.", "下一步先检查支付链路与现有测试。"));
@@ -202,7 +204,7 @@ window.ExpectationDemo = {
       task.budget = { estimate_timing: "before_work", initial_raw: task.forecast && { ...task.forecast }, learning: { mode: "off", sample_count: 0 } };
       task.timing_basis = "recorded_execution_v1";
       view = { schema_version: 2, enabled: true, thread_id: "browser-demo", elapsed_seconds: 0, activity_state: "active", task,
-        timing_complete: true, learning_settings: { enabled: false, scope: "project" }, learning_summary: { counts: {} } };
+        timing_complete: true, learning_settings: { enabled: false, scope: "project" }, learning_summary: { counts: {}, min_samples: 8, min_comparisons: 10 } };
       explanation = explanations[scenario];
       revise(pair("Initial sample task recorded", "首次登记演示场景"));
     }
@@ -210,12 +212,18 @@ window.ExpectationDemo = {
     function choose(index) {
       const task = view.task;
       const answer = task.clarification.options[index];
+      answerText = index
+        ? pair("Review the project, fix confirmed issues and add checks.", "请整体排查这个项目，修复确认的问题并补充验证。")
+        : pair("Get the main project flow working and verify it.", "请先让项目的主要流程能运行，并验证这个流程。");
       Object.assign(task.expectation, { outcome: answer, scope: index ? pair("Main project flows and related issues", "项目主要流程与相关问题") : pair("The current main flow", "当前主要流程"), depth: answer, unresolved: [] });
       task.expectation.evidence.push(pair(`Sample user choice: ${answer.en}`, `演示用户选择：${answer.zh}`));
       task.clarification = null;
       task.plan = plan(index ? [pair("Review the current state and issues", "梳理现状与问题"), pair("Fix confirmed issues", "修复确认的问题"), pair("Add verification and deliver", "补充验证并交付")] : [pair("Locate startup or main flow issues", "定位启动或主流程问题"), pair("Fix and verify the main flow", "修复并验证主要流程")]);
       task.forecast = { min_seconds: index ? 1200 : 300, max_seconds: index ? 2400 : 600, basis: pair("Sample estimate: the scope choice changes the work in the original plan.", "演示估计：范围选择改变了原计划涉及的工作。") };
       if (scenario === "trip") {
+        answerText = index
+          ? pair("Plan a four-day trip to Yueyang and Changsha, two days in each city. Include the transfer.", "请规划岳阳和长沙四天游，每城两天，安排好两地转场。")
+          : pair("Plan two days total in Yueyang and Changsha, including the transfer.", "请规划岳阳和长沙合计两天的行程，安排好两地转场。");
         task.expectation.outcome = pair("A daily itinerary with transfers", "交付按天划分的行程与转场建议");
         task.expectation.scope = answer;
         task.expectation.depth = index ? pair("Two day plans per city", "分别安排每个城市的两天行程") : pair("A compact route with one day per city", "每城一天的紧凑路线");
@@ -231,7 +239,16 @@ window.ExpectationDemo = {
 
     el("demo-panel").hidden = false;
     document.body.classList.add("demo");
-    el("demo-scenario").onchange = reset;
+    el("demo-scenario").onchange = () => {
+      reset();
+      const url = new URL(location.href);
+      url.searchParams.set("scenario", scenario);
+      history.replaceState(null, "", url);
+    };
+    el("try-button").hidden = false;
+    el("try-button").onclick = () => {
+      openPrompt(answerText ? localize(answerText) : el("demo-scenario").selectedOptions[0].textContent);
+    };
     el("demo-reset").onclick = reset;
     el("demo-start").onclick = () => {
       tick = Date.now();
@@ -247,6 +264,7 @@ window.ExpectationDemo = {
       const step = task.plan.find((item) => item.status !== "completed");
       step.status = "completed";
       const next = task.plan.find((item) => item.status !== "completed");
+      if (next && !task.forecast) explanation = pair("The investigation uncovered more work. Estimate the remaining checks.", "已找到需要补查的异常情况，现在可以估计剩余时间。");
       if (next) next.status = "in_progress";
       else {
         syncTime();
@@ -271,7 +289,7 @@ window.ExpectationDemo = {
       view.task.status = "running";
       view.task.clock.needs_refresh = false;
       explanation = pair("New findings changed the budget. Keep the original estimate for comparison.", "发现额外的验证工作，已更新剩余预算并保留首次估计。");
-      revise(pair("Extra verification found: allow 5–10 more minutes; preserve the first estimate", "发现额外验证工作，预计还需 5–10 分钟；保留首次估计"));
+      revise(pair("An additional check needs 5–10 more minutes.", "发现额外验证工作，预计还需 5–10 分钟。"));
     };
     el("demo-interrupt").onclick = () => {
       syncTime();
@@ -302,7 +320,7 @@ window.ExpectationDemo = {
       const count = [0, 4, 12, 24][learningStep];
       view.learning_settings.enabled = learningStep !== 0;
       view.learning_summary.counts = { eligible: count, excluded: learningStep ? 2 : 0, pending: 1 };
-      view.task.budget.learning = { mode: modes[learningStep], scope: "project", sample_count: count, factor: learningStep >= 2 ? 1.2 : 1, comparisons: learningStep === 3 ? 16 : 4 };
+      view.task.budget.learning = { mode: modes[learningStep], scope: "project", sample_count: count, factor: learningStep >= 2 ? 1.2 : 1, comparisons: Math.max(0, count - 8) };
       if (learningStep >= 2) Object.assign(view.task.budget.learning, {
         baseline_metrics: { coverage: .5, relative_width: .7, interval_score: 2.8 },
         candidate_metrics: { coverage: .8, relative_width: .84, interval_score: 1.1 }

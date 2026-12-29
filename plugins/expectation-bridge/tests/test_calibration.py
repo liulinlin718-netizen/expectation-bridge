@@ -53,6 +53,18 @@ class LearningTests(unittest.TestCase):
         self.assertGreater(rows[-1]["shown_hi"], 600)
         self.assertLess(rows[-1]["shown_hi"], 1200)
 
+    def test_read_only_panel_counts_the_latest_result_and_respects_scope_and_clear(self):
+        for i in range(9):
+            _, done = self.run_task(i)
+        sample = done["task"]["budget"]["learning"]
+        counts = self.cal.summary(done["learning"], sample["id"])["current"]
+        self.assertEqual(counts, {"status": "eligible", "reason": None, "comparable": 9, "comparisons": 1})
+        self.store.activate("B")
+        self.store.learning("B", "thread")
+        self.assertNotIn("current", self.cal.summary(self.store.read("B")["learning"], sample["id"]))
+        self.store.learning("A", clear=True)
+        self.assertNotIn("current", self.cal.summary(done["learning"], sample["id"]))
+
     def test_finish_retry_dedup_and_clear_do_not_resurrect(self):
         _, done = self.run_task(0)
         self.store._sync_learning(done)

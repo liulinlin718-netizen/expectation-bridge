@@ -61,9 +61,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'")
         if code == 405:
             self.send_header("Allow", "GET")
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
+        try:
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except ConnectionError:
+            # Browsers cancel in-flight polls on navigation or timeout.
+            self.close_connection = True
 
     def _error(self, code: int, message: str) -> None:
         self._send(code, json.dumps({"error": message}, ensure_ascii=False).encode("utf-8"))
@@ -154,9 +158,13 @@ def create_server(data_dir: Path, thread_id: str, port: int = 0, *, token: str |
             # Learning queries are opt-in, and never expose other conversations.
             if state["enabled"] and state.get("learning", {}).get("enabled"):
                 import sqlite3
-                from calibration import Calibration
+                from calibration import Calibration, MIN_COMPARISONS, MIN_SAMPLES
                 try:
-                    view["learning_summary"] = Calibration(store.data_dir).summary(state["learning"])
+                    learning = (state.get("task") or {}).get("budget", {}).get("learning", {})
+                    view["learning_summary"] = {
+                        **Calibration(store.data_dir).summary(state["learning"], learning.get("id")),
+                        "min_samples": MIN_SAMPLES, "min_comparisons": MIN_COMPARISONS,
+                    }
                 except (OSError, ValueError, sqlite3.Error):
                     view["learning_summary"] = {"mode": "unavailable"}
             return view

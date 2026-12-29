@@ -16,14 +16,14 @@ playwright-cli -s=demo run-code --filename=tests/browser.js --raw
 playwright-cli -s=demo close
 ```
 
-Check for “All dashboard scenarios passed”. Stop the loopback server. Compare the hosted Pages HTML with the built copy.
+Check for “All dashboard scenarios passed”. Verify one-off and tracked drafts, blocked clipboard access, language and scenario persistence, midnight rollover and stale countdown suppression. Stop the loopback server. Compare the hosted Pages HTML with the built copy.
 
 ## Native and visual checks
 
 - In a disposable Codex profile, test a meaningful ambiguity and a clear task. Confirm the first response comes before dependent work. Ordinary tasks outside an enabled chat stay unaffected.
 - Review the four optional hooks with the native UI. Enable tracking, then send a second request to that chat. Check for a new event timestamp, a single reminder and the expected model when supplied. Test a different chat. Disable tracking and verify a subsequent ordinary message produces no new event.
 - Test the chip-only path separately. Some clients expose only a structured mention. Do not require this path in the absence of a compatible prompt event.
-- Test the live local panel against a synthetic controller record. Include pause, resume, overrun, completion, off and a lost connection. Inspect English, Chinese, narrow windows and floating mode.
+- Test the live local panel against a synthetic controller record. Include pause, resume, overrun, completion, off and a lost connection. Inspect English, Chinese, narrow windows and floating mode. Check that closing the draft discards its text. Verify that an eligible completion counts once and a scope change explains its exclusion.
 - Replay past results chronologically. Confirm that models and scopes stay separate and a poor correction is withheld. This does not establish field accuracy.
 
 ## Publication
