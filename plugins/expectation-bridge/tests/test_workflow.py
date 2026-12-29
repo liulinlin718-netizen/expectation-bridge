@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 
@@ -109,15 +110,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.store.read("A"), state)
 
     def test_concurrent_starts_and_stale_updates_never_replace_active_work(self):
+        ready = Barrier(4, timeout=10)
+
         def start(index):
+            ready.wait()
             try:
                 self.store.start("A", {**PLAN, "task_id": str(index)}, activate=True)
-                return True
+                return str(index)
             except ConflictError:
-                return False
+                return None
+
         with ThreadPoolExecutor(max_workers=4) as executor:
-            self.assertEqual(sum(executor.map(start, range(4))), 1)
+            winners = [result for result in executor.map(start, range(4)) if result is not None]
         old = self.store.read("A")
+        self.assertEqual(winners, [old["task"]["task_id"]])
         update = {**ref(old), "done": 1, "reason": "Transfer review"}
         new = self.store.update("A", update)
         for conflict in [update, {**ref(new), "task_id": "other", "reason": "Stale"}]:

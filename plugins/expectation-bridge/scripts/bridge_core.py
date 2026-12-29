@@ -78,10 +78,9 @@ class Store:
     def _lock(self, thread_id):
         path = self._path(thread_id).with_suffix(".lock")
         path.parent.mkdir(parents=True, exist_ok=True)
+        # Windows can lock a byte beyond EOF. Initializing it with a write
+        # races another process that has already locked the first byte.
         with path.open("a+b") as handle:
-            if handle.tell() == 0:
-                handle.write(b"0")
-                handle.flush()
             deadline = time.monotonic() + 0.4
             while True:
                 try:

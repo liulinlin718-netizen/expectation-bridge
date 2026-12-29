@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- Fix a Windows race when several requests start tracking the same conversation for the first time. Acquiring the lock leaves both empty and existing lock files untouched.
+- Synchronize competing starts in the regression test and verify that the saved task belongs to the sole successful caller.
+
 ## 0.6.0
 
 - Use the full Codex skill name in every picker prompt. Add on-demand host diagnosis for disabled or duplicated installations, distinct skill settings and hook trust.

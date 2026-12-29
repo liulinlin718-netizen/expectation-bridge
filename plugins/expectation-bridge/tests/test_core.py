@@ -340,6 +340,14 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(outcomes.count(True), 1)
         self.assertEqual(self.store.read("A")["task"]["revision"], 2)
 
+    def test_lock_never_writes_to_a_new_or_legacy_lock_file(self):
+        path = self.store._path("A").with_suffix(".lock")
+        self.store.activate("A")
+        self.assertEqual(path.read_bytes(), b"")
+        path.write_bytes(b"0")  # Created by earlier releases.
+        self.store.record("A", record_payload())
+        self.assertEqual(path.read_bytes(), b"0")
+
     def test_reads_share_writer_lock_and_busy_leaves_state_unchanged(self):
         self.store.activate("A")
         expected = self.store.record("A", record_payload())
